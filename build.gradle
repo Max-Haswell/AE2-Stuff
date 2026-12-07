@@ -33,6 +33,9 @@ if (!project.hasProperty('skipDepUpdate')) {
             "gtnhlib.version"   : "GTNHLib",
             "baubles.version"   : "Baubles-Expanded",
         ]
+        def naturalKey = { String s ->
+            s.findAll(/\d+|\D+/).collect { it.isInteger() ? String.format("%010d", it.toLong()) : it }.join('')
+        }
         def text = propsFile.getText("UTF-8")
         def changed = false
         gtnhArtifacts.each { propKey, artifact ->
@@ -45,15 +48,37 @@ if (!project.hasProperty('skipDepUpdate')) {
                 conn.readTimeout = 15000
                 conn.setRequestProperty("User-Agent", "AE2-Stuff-Gradle-Updater")
                 def xml = conn.inputStream.getText("UTF-8")
-                def versions = []
-                def m = (xml =~ /<version>([^<]+)<\/version>/)
-                while (m.find()) {
-                    def v = m.group(1).trim()
-                    if (!v.endsWith("-pre") && !v.endsWith("-snapshot")) {
-                        versions << v
+                def latestVer = null
+                def lm = (xml =~ /<latest>([^<]+)<\/latest>/)
+                if (lm.find()) {
+                    def cand = lm.group(1).trim()
+                    if (!cand.endsWith("-pre") && !cand.endsWith("-snapshot")) {
+                        latestVer = cand
                     }
                 }
-                def latestVer = versions ? versions.last() : null
+                if (!latestVer) {
+                    def rm = (xml =~ /<release>([^<]+)<\/release>/)
+                    if (rm.find()) {
+                        def cand = rm.group(1).trim()
+                        if (!cand.endsWith("-pre") && !cand.endsWith("-snapshot")) {
+                            latestVer = cand
+                        }
+                    }
+                }
+                if (!latestVer) {
+                    def versions = []
+                    def m = (xml =~ /<version>([^<]+)<\/version>/)
+                    while (m.find()) {
+                        def v = m.group(1).trim()
+                        if (!v.endsWith("-pre") && !v.endsWith("-snapshot")) {
+                            versions << v
+                        }
+                    }
+                    if (versions) {
+                        versions.sort { a, b -> naturalKey(a) <=> naturalKey(b) }
+                        latestVer = versions.last()
+                    }
+                }
                 if (latestVer && latestVer != currentVer) {
                     logger.lifecycle("[GTNH Deps] Обновление ${artifact}: ${currentVer} -> ${latestVer}")
                     text = text.replaceFirst(/(?m)^${java.util.regex.Pattern.quote(propKey)}=.+$/, "${propKey}=${latestVer}")
@@ -110,16 +135,16 @@ minecraft {
 repositories {
     mavenCentral()
     maven {
+        name = "forge"
+        url = "https://maven.minecraftforge.net/"
+    }
+    maven {
         name = "GTNH Maven"
         url = "https://nexus.gtnewhorizons.com/repository/public/"
     }
     maven {
         name = "CurseMaven"
         url = "https://cursemaven.com"
-    }
-    maven {
-        name = "OvermindDL1 Forge mirror"
-        url = "https://gregtech.overminddl1.com/"
     }
 }
 

@@ -32,16 +32,19 @@ fetch_latest_gtnh() {
   if [ -z "$xml" ]; then
     return 1
   fi
-  # Берём последнюю стабильную версию из списка <version> (исключая -pre и -snapshot)
-  ver="$(printf '%s\n' "$xml" \
-    | sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' \
-    | grep -v -E '(-pre|-snapshot)$' \
-    | tail -n 1)"
-  if [ -z "$ver" ]; then
+  # Сначала проверяем <latest> / <release>, если они не являются -pre / -snapshot;
+  # иначе сортируем все <version> натуральной сортировкой версий (sort -V), чтобы
+  # 1107 шло после 999 (в XML Nexus версии могут идти лексикографически).
+  ver="$(printf '%s\n' "$xml" | sed -n 's:.*<latest>\([^<]*\)</latest>.*:\1:p' | head -n 1)"
+  if [ -z "$ver" ] || printf '%s' "$ver" | grep -qE '(-pre|-snapshot)$'; then
     ver="$(printf '%s\n' "$xml" | sed -n 's:.*<release>\([^<]*\)</release>.*:\1:p' | head -n 1)"
   fi
-  if [ -z "$ver" ]; then
-    ver="$(printf '%s\n' "$xml" | sed -n 's:.*<latest>\([^<]*\)</latest>.*:\1:p' | head -n 1)"
+  if [ -z "$ver" ] || printf '%s' "$ver" | grep -qE '(-pre|-snapshot)$'; then
+    ver="$(printf '%s\n' "$xml" \
+      | sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' \
+      | grep -v -E '(-pre|-snapshot)$' \
+      | sort -V \
+      | tail -n 1)"
   fi
   [ -n "$ver" ] && printf '%s' "$ver"
 }
