@@ -24,7 +24,7 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
   final val SIZE = 0.2D
 
   NetHandler.regClientHandler {
-    case MsgVisualisationData(data) =>
+    case MsgVisualisationData(data) if data != null =>
       currentLinks = data
       val (dense1, normal1) = currentLinks.links.partition(_.flags.contains(VLinkFlags.DENSE))
       dense = dense1
@@ -150,8 +150,8 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
         // Labels are rendered every frame because they need to face the camera
 
         if (mode == VisualisationModes.FULL) {
-          for (link <- currentLinks.links if link.channels > 0) {
-            OverlayRenderHandler.renderFloatingText(link.channels.toString,
+          for (link <- currentLinks.links; ch = link.channels & 0xFF if ch > 0) {
+            OverlayRenderHandler.renderFloatingText(ch.toString,
               (link.node1.x + link.node2.x) / 2D + 0.5D, (link.node1.y + link.node2.y) / 2D + 0.5D, (link.node1.z + link.node2.z) / 2D + 0.5D, 0xFFFFFF)
           }
         }

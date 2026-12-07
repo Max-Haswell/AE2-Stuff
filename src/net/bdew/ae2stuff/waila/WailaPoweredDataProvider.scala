@@ -28,7 +28,7 @@ object WailaPoweredDataProvider extends BaseDataProvider(classOf[PoweredTile]) {
 
   override def getBodyStrings(target: PoweredTile, stack: ItemStack, acc: IWailaDataAccessor, cfg: IWailaConfigHandler): Iterable[String] = {
     val nbt = acc.getNBTData
-    if (nbt.hasKey("waila_power_stored")) {
+    if (nbt != null && nbt.hasKey("waila_power_stored")) {
       List(
         Misc.toLocalF("ae2stuff.waila.power", DecFormat.short(nbt.getDouble("waila_power_stored")), DecFormat.short(nbt.getDouble("waila_power_capacity"))),
         if (nbt.getBoolean("waila_power_sleep"))

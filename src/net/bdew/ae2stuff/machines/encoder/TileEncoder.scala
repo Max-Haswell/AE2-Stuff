@@ -38,20 +38,20 @@ class TileEncoder extends TileExtended with GridTile with PersistentInventoryTil
   }
 
   lazy val blankPattern = AE2Defs.materials.blankPattern()
-  lazy val encodedPattern = AE2Defs.items.encodedPattern().maybeItem().get()
+  lazy val encodedPattern = AE2Defs.items.encodedPattern().maybeItem().orNull()
 
   def getRecipe = slots.recipe map getStackInSlot
 
   def getResult = getStackInSlot(slots.result)
 
   override def markDirty() {
-    if (!worldObj.isRemote)
+    if (worldObj != null && !worldObj.isRemote)
       inv(slots.encoded) = encodePattern() // direct to prevent an infinite recursion
     super.markDirty()
   }
 
   def encodePattern(): ItemStack = {
-    if (getResult == null || !getRecipe.exists(_ != null) || getStackInSlot(slots.patterns) == null)
+    if (encodedPattern == null || getResult == null || !getRecipe.exists(_ != null) || getStackInSlot(slots.patterns) == null)
       return null
 
     val newStack = new ItemStack(encodedPattern)
@@ -80,7 +80,7 @@ class TileEncoder extends TileExtended with GridTile with PersistentInventoryTil
     for (x <- stacks if x.getItemDamage == OreDictionary.WILDCARD_VALUE && x.getMaxDamage < x.getItemDamage) {
       val toAdd = new util.ArrayList[ItemStack]()
       x.getItem.getSubItems(x.getItem, null, toAdd)
-      allStacks = toAdd.toList ++ allStacks
+      allStacks = toAdd.toList.filter(s => s != null && s.getItem != null) ++ allStacks
     }
 
     val grid = if (node != null) node.getGrid else null
@@ -117,16 +117,18 @@ class TileEncoder extends TileExtended with GridTile with PersistentInventoryTil
   override def canExtractItem(slot: Int, stack: ItemStack, side: Int) = false
   override def getAccessibleSlotsFromSide(side: Int) = Array(slots.patterns)
   override def isItemValidForSlot(slot: Int, stack: ItemStack) =
-    slot == slots.patterns && blankPattern.isSameAs(stack)
+    slot == slots.patterns && stack != null && blankPattern.isSameAs(stack)
 
   override def getMachineRepresentation = new ItemStack(BlockEncoder)
   override def getIdlePowerUsage = MachineEncoder.idlePowerDraw
 
   @MENetworkEventSubscribe
   def networkPowerStatusChange(ev: MENetworkPowerStatusChange): Unit = {
-    val newMeta = if (node.isActive) 1 else 0
-    if (newMeta != worldObj.getBlockMetadata(xCoord, yCoord, zCoord)) {
-      worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, newMeta, 3)
+    if (node != null && worldObj != null && !worldObj.isRemote && worldObj.blockExists(xCoord, yCoord, zCoord)) {
+      val newMeta = if (node.isActive) 1 else 0
+      if (newMeta != worldObj.getBlockMetadata(xCoord, yCoord, zCoord)) {
+        worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, newMeta, 3)
+      }
     }
   }
 

@@ -20,16 +20,21 @@ import scala.collection.JavaConversions._
 
 object EncoderOverlayHandler extends IOverlayHandler {
   override def overlayRecipe(firstGui: GuiContainer, recipe: IRecipeHandler, recipeIndex: Int, shift: Boolean) {
+    if (recipe == null) return
     val items = recipe.getIngredientStacks(recipeIndex)
-    val stacks = (for (pStack <- items if pStack != null) yield {
-      val x = (pStack.relx - 25) / 18
-      val y = (pStack.rely - 6) / 18
-      val stacks = pStack.items.toList.filter(x => x != null && x.getItem != null) map { stack =>
+    if (items == null) return
+    val stacks = (for {
+      pStack <- items if pStack != null && pStack.items != null
+      x = (pStack.relx - 25) / 18
+      y = (pStack.rely - 6) / 18
+      if x >= 0 && x < 3 && y >= 0 && y < 3
+    } yield {
+      val list = pStack.items.toList.filter(s => s != null && s.getItem != null).take(64).map { stack =>
         val copy = stack.copy()
         copy.stackSize = 1
-        NBT.from(copy.writeToNBT)
+        NBT.from(copy.writeToNBT _)
       }
-      (y * 3 + x) -> stacks
+      (y * 3 + x) -> list
     }).toMap
     val data = new NBTTagCompound
     for (i <- 0 until 9)

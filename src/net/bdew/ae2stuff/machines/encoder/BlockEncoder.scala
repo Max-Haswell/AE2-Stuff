@@ -47,7 +47,8 @@ object BlockEncoder extends SimpleBlock("Encoder", MachineMaterial) with HasTE[T
   }
 
   override def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean = {
-    if (getTE(world, x, y, z).getNode.isActive) {
+    val te = Misc.asInstanceOpt(world.getTileEntity(x, y, z), classOf[TileEncoder]).orNull
+    if (te != null && te.getNode != null && te.getNode.isActive) {
       player.openGui(AE2Stuff, MachineEncoder.guiId, world, x, y, z)
     } else {
       player.addChatMessage(
@@ -61,6 +62,6 @@ object BlockEncoder extends SimpleBlock("Encoder", MachineMaterial) with HasTE[T
   override def onBlockPlacedBy(world: World, x: Int, y: Int, z: Int, player: EntityLivingBase, stack: ItemStack) {
     super.onBlockPlacedBy(world, x, y, z, player, stack)
     if (player.isInstanceOf[EntityPlayer])
-      getTE(world, x, y, z).placingPlayer = player.asInstanceOf[EntityPlayer]
+      Misc.asInstanceOpt(world.getTileEntity(x, y, z), classOf[TileEncoder]).foreach(_.placingPlayer = player.asInstanceOf[EntityPlayer])
   }
 }

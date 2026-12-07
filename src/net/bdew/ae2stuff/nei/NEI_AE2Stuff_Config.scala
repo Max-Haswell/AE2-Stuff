@@ -11,14 +11,19 @@ package net.bdew.ae2stuff.nei
 
 import codechicken.nei.api.{API, GuiInfo, IConfigureNEI}
 import codechicken.nei.guihook.GuiContainerManager
-import net.bdew.ae2stuff.machines.encoder.GuiEncoder
+import net.bdew.ae2stuff.machines.encoder.{GuiEncoder, MachineEncoder}
+import net.bdew.ae2stuff.machines.inscriber.MachineInscriber
 
 class NEI_AE2Stuff_Config extends IConfigureNEI {
   override def loadConfig() {
-    GuiInfo.customSlotGuis.add(classOf[GuiEncoder])
-    API.registerGuiOverlayHandler(classOf[GuiEncoder], EncoderOverlayHandler, "crafting")
-    GuiContainerManager.addTooltipHandler(InscriberGuiHandler)
-    GuiContainerManager.addInputHandler(InscriberGuiHandler)
+    if (MachineEncoder.enabled) {
+      GuiInfo.customSlotGuis.add(classOf[GuiEncoder])
+      API.registerGuiOverlayHandler(classOf[GuiEncoder], EncoderOverlayHandler, "crafting")
+    }
+    if (MachineInscriber.enabled) {
+      GuiContainerManager.addTooltipHandler(InscriberGuiHandler)
+      GuiContainerManager.addInputHandler(InscriberGuiHandler)
+    }
   }
 
   override def getName = "AE2 Stuff"

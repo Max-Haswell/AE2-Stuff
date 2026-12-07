@@ -13,6 +13,8 @@ import appeng.api.AEApi
 import appeng.api.config.Upgrades
 import appeng.api.features.{IInscriberRecipe, InscriberProcessType}
 import appeng.api.networking.GridNotification
+import com.google.common.base.Optional
+import net.bdew.ae2stuff.AE2Defs
 import net.bdew.ae2stuff.grid.{GridTile, PoweredTile}
 import net.bdew.ae2stuff.misc.UpgradeInventory
 import net.bdew.lib.block.TileKeepData
@@ -24,11 +26,13 @@ import net.minecraft.block.Block
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.world.World
+import net.minecraftforge.oredict.OreDictionary
 
 class TileInscriber extends TileDataSlots with GridTile with SidedInventory with PersistentInventoryTile with PoweredTile with TileKeepData {
   override def getSizeInventory = 4
   override def getMachineRepresentation = new ItemStack(BlockInscriber)
   override def powerCapacity = MachineInscriber.powerCapacity
+  override def getIdlePowerUsage = MachineInscriber.idlePowerDraw
 
   object slots {
     val top = 0
@@ -36,6 +40,8 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
     val bottom = 2
     val output = 3
   }
+
+  lazy val namePress = AE2Defs.materials.namePress()
 
   val upgrades = new UpgradeInventory("upgrades", this, 5, Set(Upgrades.SPEED))
   val progress = DataSlotFloat("progress", this).setUpdate(UpdateKind.SAVE, UpdateKind.GUI)
@@ -52,27 +58,45 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
 
   def isWorking = output :!= null
 
+  private def syncActivityMeta(active: Boolean): Unit = {
+    if (worldObj != null && !worldObj.isRemote && worldObj.blockExists(xCoord, yCoord, zCoord)) {
+      val targetMeta = if (active) 1 else 0
+      if (worldObj.getBlockMetadata(xCoord, yCoord, zCoord) != targetMeta)
+        worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, targetMeta, 3)
+    }
+  }
+
   serverTick.listen(() => {
     if (isAwake) {
       if (!isWorking) {
-        // No progress going - try starting
-        findFinalRecipe foreach { recipe =>
-          output := recipe.getOutput
-          progress := 0
-          decrStackSize(slots.middle, 1)
-          if (recipe.getProcessType == InscriberProcessType.Press) {
-            decrStackSize(slots.top, 1)
-            decrStackSize(slots.bottom, 1)
-          }
+        // No progress going - try starting Name Press rename first, then standard Inscriber recipes
+        findNamePressOutput match {
+          case Some(renamed) =>
+            output := renamed
+            progress := 0
+            decrStackSize(slots.middle, 1)
+          case None =>
+            findFinalRecipe foreach { recipe =>
+              if (recipe.getOutput != null) {
+                output := recipe.getOutput.copy()
+                progress := 0
+                decrStackSize(slots.middle, 1)
+                if (recipe.getProcessType == InscriberProcessType.Press) {
+                  if (getStackInSlot(slots.top) != null) decrStackSize(slots.top, 1)
+                  if (getStackInSlot(slots.bottom) != null) decrStackSize(slots.bottom, 1)
+                }
+              }
+            }
         }
         if (!isWorking) // Failed - go sleep
           sleep()
       }
       if (isWorking) {
         // Have something to do
-        if (progress < 1) {
+        if (progress < 1F) {
           // Not finished - try progressing
-          val progressPerTick = (1F / MachineInscriber.cycleTicks) * (1 + upgrades.cards(Upgrades.SPEED))
+          val ticks = math.max(1, MachineInscriber.cycleTicks)
+          val progressPerTick = (1F / ticks) * (1 + upgrades.cards(Upgrades.SPEED))
           val powerNeeded = MachineInscriber.cyclePower * progressPerTick
           if (powerStored >= powerNeeded) {
             // Have enough power - consume it and add to progress
@@ -83,15 +107,16 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
             sleep()
           }
         }
-        if (progress >= 1) {
+        if (progress >= 1F) {
           // Finished - try to output
+          val outCopy = output.value
           val oStack = getStackInSlot(slots.output)
-          if (oStack == null || (ItemUtils.isSameItem(oStack, output) && oStack.stackSize + output.stackSize <= oStack.getMaxStackSize)) {
+          if (outCopy != null && (oStack == null || (ItemUtils.isSameItem(oStack, outCopy) && oStack.stackSize + outCopy.stackSize <= math.min(oStack.getMaxStackSize, getInventoryStackLimit)))) {
             // Can output - finish process
             if (oStack == null) {
-              setInventorySlotContents(slots.output, output)
+              setInventorySlotContents(slots.output, outCopy.copy())
             } else {
-              oStack.stackSize += output.stackSize
+              oStack.stackSize += outCopy.stackSize
               markDirty()
             }
             output := null
@@ -103,6 +128,7 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
         }
         requestPowerIfNeeded()
       }
+      syncActivityMeta(isAwake)
     }
   })
 
@@ -124,39 +150,82 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
 
   import scala.collection.JavaConversions._
 
+  private def isNamePress(s: ItemStack): Boolean = s != null && namePress.isSameAs(s)
+
+  private def isSameRecipeStack(recStack: ItemStack, slotStack: ItemStack): Boolean = {
+    if (recStack == null || slotStack == null) return recStack == slotStack
+    if (recStack.getItem != slotStack.getItem) return false
+    if (recStack.getItemDamage != OreDictionary.WILDCARD_VALUE &&
+      slotStack.getItemDamage != OreDictionary.WILDCARD_VALUE &&
+      recStack.getHasSubtypes &&
+      recStack.getItemDamage != slotStack.getItemDamage)
+      return false
+    ItemStack.areItemStackTagsEqual(recStack, slotStack)
+  }
+
+  def findNamePressOutput: Option[ItemStack] = {
+    val top = getStackInSlot(slots.top)
+    val middle = getStackInSlot(slots.middle)
+    val bottom = getStackInSlot(slots.bottom)
+    val isTopNP = isNamePress(top)
+    val isBotNP = isNamePress(bottom)
+    if (middle != null && (isTopNP || isBotNP) && (isTopNP || top == null) && (isBotNP || bottom == null)) {
+      val sb = new StringBuilder
+      if (isTopNP && top.hasTagCompound)
+        sb.append(top.getTagCompound.getString("InscribeName"))
+      if (isBotNP && bottom.hasTagCompound) {
+        val sub = bottom.getTagCompound.getString("InscribeName")
+        if (sb.nonEmpty && sub.nonEmpty) sb.append(" ")
+        sb.append(sub)
+      }
+      val res = middle.copy()
+      res.stackSize = 1
+      if (!res.hasTagCompound) res.setTagCompound(new NBTTagCompound)
+      val disp = if (res.getTagCompound.hasKey("display", 10)) res.getTagCompound.getCompoundTag("display") else new NBTTagCompound
+      disp.setString("Name", sb.toString())
+      res.getTagCompound.setTag("display", disp)
+      Some(res)
+    } else None
+  }
+
   def findFinalRecipe: Option[IInscriberRecipe] =
     AEApi.instance().registries().inscriber().getRecipes find isMatchingFullRecipe
 
-  def isMatchingFullRecipe(rec: IInscriberRecipe) = getStackInSlot(slots.middle) != null &&
-    ItemUtils.isSameItem(rec.getTopOptional.orNull(), getStackInSlot(slots.top)) &&
-    ItemUtils.isSameItem(rec.getBottomOptional.orNull(), getStackInSlot(slots.bottom)) &&
-    rec.getInputs.exists(rs => ItemUtils.isSameItem(rs, getStackInSlot(slots.middle)))
+  def isMatchingFullRecipe(rec: IInscriberRecipe): Boolean = {
+    val top = getStackInSlot(slots.top)
+    val middle = getStackInSlot(slots.middle)
+    val bottom = getStackInSlot(slots.bottom)
+    if (middle == null) return false
+    val recTop = rec.getTopOptional.orNull()
+    val recBottom = rec.getBottomOptional.orNull()
+    val platesMatch =
+      (isSameRecipeStack(recTop, top) && isSameRecipeStack(recBottom, bottom)) ||
+        (isSameRecipeStack(recTop, bottom) && isSameRecipeStack(recBottom, top))
+    platesMatch && rec.getInputs.exists(rs => isSameRecipeStack(rs, middle))
+  }
+
+  private def matchesPartialSide(recPlate: Optional[ItemStack], slotOpt: Option[ItemStack]): Boolean =
+    slotOpt.forall(s => recPlate.isPresent && isSameRecipeStack(recPlate.get(), s))
 
   def isMatchingPartialRecipe(rec: IInscriberRecipe, top: Option[ItemStack], middle: Option[ItemStack], bottom: Option[ItemStack]): Boolean = {
-    if (top.isDefined) {
-      if (!rec.getTopOptional.isPresent) return false
-      if (!ItemUtils.isSameItem(rec.getTopOptional.get(), top.get)) return false
-    }
-    if (middle.isDefined) {
-      if (!rec.getInputs.exists(rs => ItemUtils.isSameItem(rs, middle.get))) return false
-    }
-    if (bottom.isDefined) {
-      if (!rec.getBottomOptional.isPresent) return false
-      if (!ItemUtils.isSameItem(rec.getBottomOptional.get(), bottom.get)) return false
-    }
-    true
+    if (middle.exists(m => !rec.getInputs.exists(rs => isSameRecipeStack(rs, m))))
+      return false
+    (matchesPartialSide(rec.getTopOptional, top) && matchesPartialSide(rec.getBottomOptional, bottom)) ||
+      (matchesPartialSide(rec.getTopOptional, bottom) && matchesPartialSide(rec.getBottomOptional, top))
   }
 
   def isValidPartialRecipe(top: Option[ItemStack], middle: Option[ItemStack], bottom: Option[ItemStack]): Boolean = {
-    AEApi.instance().registries().inscriber().getRecipes.exists(rec => isMatchingPartialRecipe(rec, top, middle, bottom))
+    val isNamePressCombo = (top.exists(isNamePress) || bottom.exists(isNamePress)) && top.forall(isNamePress) && bottom.forall(isNamePress)
+    isNamePressCombo || AEApi.instance().registries().inscriber().getRecipes.exists(rec => isMatchingPartialRecipe(rec, top, middle, bottom))
   }
 
-  override def isItemValidForSlot(slot: Int, stack: ItemStack) = slot match {
-    case slots.top => isValidPartialRecipe(Some(stack), Option(inv(slots.middle)), Option(inv(slots.bottom)))
-    case slots.middle => isValidPartialRecipe(Option(inv(slots.top)), Some(stack), Option(inv(slots.bottom)))
-    case slots.bottom => isValidPartialRecipe(Option(inv(slots.top)), Option(inv(slots.middle)), Some(stack))
-    case _ => false
-  }
+  override def isItemValidForSlot(slot: Int, stack: ItemStack) =
+    stack != null && stack.getItem != null && (slot match {
+      case slots.top => isValidPartialRecipe(Some(stack), Option(inv(slots.middle)), Option(inv(slots.bottom)))
+      case slots.middle => isValidPartialRecipe(Option(inv(slots.top)), Some(stack), Option(inv(slots.bottom)))
+      case slots.bottom => isValidPartialRecipe(Option(inv(slots.top)), Option(inv(slots.middle)), Some(stack))
+      case _ => false
+    })
 
   override def canExtractItem(slot: Int, stack: ItemStack, side: Int) = slot match {
     case slots.output => true
@@ -166,6 +235,4 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
   }
 
   override def shouldRefresh(oldBlock: Block, newBlock: Block, oldMeta: Int, newMeta: Int, world: World, x: Int, y: Int, z: Int) = oldBlock != newBlock
-  onWake.listen(() => worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, 1, 3))
-  onSleep.listen(() => worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, 0, 3))
 }

@@ -54,6 +54,6 @@ object BlockInscriber extends SimpleBlock("Inscriber", MachineMaterial) with Has
   override def onBlockPlacedBy(world: World, x: Int, y: Int, z: Int, player: EntityLivingBase, stack: ItemStack) {
     super.onBlockPlacedBy(world, x, y, z, player, stack)
     if (player.isInstanceOf[EntityPlayer])
-      getTE(world, x, y, z).placingPlayer = player.asInstanceOf[EntityPlayer]
+      Misc.asInstanceOpt(world.getTileEntity(x, y, z), classOf[TileInscriber]).foreach(_.placingPlayer = player.asInstanceOf[EntityPlayer])
   }
 }

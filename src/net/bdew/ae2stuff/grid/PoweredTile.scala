@@ -24,17 +24,21 @@ trait PoweredTile extends TileDataSlots with GridTile with SleepableTile with IA
   private var postedReq = false
 
   def requestPowerIfNeeded(): Unit = {
+    if (powerCapacity <= 0D) return
     if (node != null && node.isActive) {
       if (!postedReq && powerStored / powerCapacity < 0.9D) {
         postedReq = true
         safePostEvent(new MENetworkPowerStorage(this, MENetworkPowerStorage.PowerEventType.REQUEST_POWER))
       } else if (powerStored / powerCapacity < 0.5D) {
-        val net = node.getGrid.getCache[IEnergyGrid](classOf[IEnergyGrid])
-        if (net.getStoredPower / net.getMaxStoredPower > 0.2) {
-          val drawn = net.extractAEPower(Misc.min(powerCapacity - powerStored, net.getMaxStoredPower * 0.1), Actionable.MODULATE, PowerMultiplier.CONFIG)
-          if (drawn > 0) {
-            powerStored += drawn
-            wakeup()
+        val grid = node.getGrid
+        if (grid != null) {
+          val net = grid.getCache[IEnergyGrid](classOf[IEnergyGrid])
+          if (net != null && net.getMaxStoredPower > 0D && net.getStoredPower / net.getMaxStoredPower > 0.2D) {
+            val drawn = net.extractAEPower(Misc.min(powerCapacity - powerStored, net.getMaxStoredPower * 0.1D), Actionable.MODULATE, PowerMultiplier.CONFIG)
+            if (drawn > 0D) {
+              powerStored += drawn
+              wakeup()
+            }
           }
         }
       }
@@ -45,8 +49,8 @@ trait PoweredTile extends TileDataSlots with GridTile with SleepableTile with IA
   override def getAEMaxPower: Double = powerCapacity
 
   override def injectAEPower(v: Double, actionable: Actionable): Double = {
-    val canStore = Misc.clamp(v, 0D, powerCapacity - powerStored)
-    if (actionable == Actionable.MODULATE && canStore > 0) {
+    val canStore = Misc.clamp(v, 0D, math.max(0D, powerCapacity - powerStored))
+    if (actionable == Actionable.MODULATE && canStore > 0D) {
       powerStored += canStore
       postedReq = false
       wakeup()

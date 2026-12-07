@@ -17,6 +17,7 @@ import appeng.api.networking.events.MENetworkEvent
 import appeng.api.util.{AECableType, AEColor, DimensionalCoord}
 import appeng.me.GridAccessException
 import cpw.mods.fml.common.FMLCommonHandler
+import net.bdew.lib.block.BlockKeepData
 import net.bdew.lib.items.ItemUtils
 import net.bdew.lib.tile.TileExtended
 import net.bdew.lib.tile.inventory.BreakableInventoryTile
@@ -32,10 +33,13 @@ trait GridTile extends TileExtended with IGridHost with IGridBlock {
 
   serverTick.listen(() => {
     if (!initialized) {
-      if (placingPlayer != null)
-        getNode.setPlayerID(Security.getPlayerId(placingPlayer.getGameProfile))
-      getNode.updateState()
-      initialized = true
+      val n = getNode
+      if (n != null) {
+        if (placingPlayer != null)
+          n.setPlayerID(Security.getPlayerId(placingPlayer.getGameProfile))
+        n.updateState()
+        initialized = true
+      }
     }
   })
 
@@ -49,19 +53,28 @@ trait GridTile extends TileExtended with IGridHost with IGridBlock {
       node.destroy()
     if (FMLCommonHandler.instance().getEffectiveSide.isServer) {
       node = AEApi.instance().createGridNode(this)
-      if (tag.hasKey("ae_node"))
+      if (node != null && tag.hasKey("ae_node"))
         node.loadFromNBT("ae_node", tag)
     }
     initialized = false
   })
 
-  override def invalidate() {
+  private def destroyGridNode(): Unit = {
     if (node != null) {
       node.destroy()
       node = null
       initialized = false
     }
+  }
+
+  override def invalidate() {
+    destroyGridNode()
     super.invalidate()
+  }
+
+  override def onChunkUnload() {
+    destroyGridNode()
+    super.onChunkUnload()
   }
 
   def getNode = {
@@ -75,10 +88,13 @@ trait GridTile extends TileExtended with IGridHost with IGridBlock {
 
   def safePostEvent(ev: MENetworkEvent) = {
     try {
-      getNode.getGrid.postEvent(ev)
-      true
+      val n = getNode
+      if (n != null && n.getGrid != null) {
+        n.getGrid.postEvent(ev)
+        true
+      } else false
     } catch {
-      case t: GridAccessException => false
+      case _: GridAccessException => false
     }
   }
 
@@ -86,10 +102,19 @@ trait GridTile extends TileExtended with IGridHost with IGridBlock {
   override def getGridNode(p1: ForgeDirection) = getNode
   override def getCableConnectionType(p1: ForgeDirection) = AECableType.COVERED
   override def securityBreak() = {
-    ItemUtils.throwItemAt(getWorldObj, xCoord, yCoord, zCoord, new ItemStack(getBlockType))
-    if (this.isInstanceOf[BreakableInventoryTile])
-      this.asInstanceOf[BreakableInventoryTile].dropItems()
-    getWorldObj.setBlockToAir(xCoord, yCoord, zCoord)
+    val block = getBlockType
+    if (block != null && getWorldObj != null && !getWorldObj.isRemote) {
+      val drop =
+        if (block.isInstanceOf[BlockKeepData]) {
+          block.asInstanceOf[BlockKeepData].getSavedBlock(getWorldObj, xCoord, yCoord, zCoord, getWorldObj.getBlockMetadata(xCoord, yCoord, zCoord))
+        } else {
+          if (this.isInstanceOf[BreakableInventoryTile])
+            this.asInstanceOf[BreakableInventoryTile].dropItems()
+          new ItemStack(block)
+        }
+      ItemUtils.throwItemAt(getWorldObj, xCoord, yCoord, zCoord, drop)
+      getWorldObj.setBlockToAir(xCoord, yCoord, zCoord)
+    }
   }
 
   // IGridBlock

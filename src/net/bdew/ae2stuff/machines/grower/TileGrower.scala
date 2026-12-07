@@ -34,34 +34,47 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
 
   val redstoneDust = GameRegistry.findItem("minecraft", "redstone")
   val netherQuartz = GameRegistry.findItem("minecraft", "quartz")
-  val crystal = AE2Defs.items.crystalSeed.maybeItem().get().asInstanceOf[IGrowableCrystal]
   val chargedCertusQuartz = AE2Defs.materials.certusQuartzCrystalCharged()
   val fluixCrystal = AE2Defs.materials.fluixCrystal
 
+  private def syncActivityMeta(active: Boolean): Unit = {
+    if (worldObj != null && !worldObj.isRemote && worldObj.blockExists(xCoord, yCoord, zCoord)) {
+      val targetMeta = if (active) 1 else 0
+      if (worldObj.getBlockMetadata(xCoord, yCoord, zCoord) != targetMeta)
+        worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, targetMeta, 3)
+    }
+  }
+
   serverTick.listen(() => {
-    if (getWorldObj.getTotalWorldTime % MachineGrower.cycleTicks == 0 && isAwake) {
+    val ticks = math.max(1, MachineGrower.cycleTicks)
+    if (getWorldObj.getTotalWorldTime % ticks == 0 && isAwake) {
       var hadWork = false
       val needPower = MachineGrower.cyclePower * (1 + upgrades.cards(Upgrades.SPEED))
       if (powerStored >= needPower) {
-        val invZipped = inv.zipWithIndex.filter(_._1 != null)
-        for ((stack, slot) <- invZipped if stack.getItem.isInstanceOf[IGrowableCrystal]) {
-          var ns = stack
-          for (i <- 0 to upgrades.cards(Upgrades.SPEED) if ns != null && ns.getItem.isInstanceOf[IGrowableCrystal])
-            ns = ns.getItem.asInstanceOf[IGrowableCrystal].triggerGrowth(ns)
-          setInventorySlotContents(slot, ns)
-          hadWork = true
+        for (slot <- 0 until getSizeInventory) {
+          val stack = inv(slot)
+          if (stack != null && stack.getItem.isInstanceOf[IGrowableCrystal]) {
+            var ns = stack
+            for (_ <- 0 to upgrades.cards(Upgrades.SPEED) if ns != null && ns.getItem.isInstanceOf[IGrowableCrystal])
+              ns = ns.getItem.asInstanceOf[IGrowableCrystal].triggerGrowth(ns)
+            setInventorySlotContents(slot, ns)
+            hadWork = true
+          }
         }
-        for {
-          (cert, certPos) <- invZipped.find(x => chargedCertusQuartz.isSameAs(x._1))
-          redstonePos <- ItemUtils.findItemInInventory(this, redstoneDust)
-          netherPos <- ItemUtils.findItemInInventory(this, netherQuartz)
-          (_, empty) <- inv.zipWithIndex.find(x => x._1 == null || (fluixCrystal.isSameAs(x._1) && x._1.stackSize <= x._1.getMaxStackSize - 2))
-        } {
-          decrStackSize(certPos, 1)
-          decrStackSize(netherPos, 1)
-          decrStackSize(redstonePos, 1)
-          ItemUtils.addStackToSlots(fluixCrystal.maybeStack(2).get(), this, 0 until getSizeInventory, false)
-          hadWork = true
+        val fluixOut = fluixCrystal.maybeStack(2).orNull()
+        if (fluixOut != null) {
+          for {
+            (_, certPos) <- inv.zipWithIndex.find(x => x._1 != null && chargedCertusQuartz.isSameAs(x._1))
+            redstonePos <- ItemUtils.findItemInInventory(this, redstoneDust)
+            netherPos <- ItemUtils.findItemInInventory(this, netherQuartz)
+            if inv.exists(s => s == null || (ItemUtils.isSameItem(fluixOut, s) && s.stackSize <= math.min(s.getMaxStackSize, getInventoryStackLimit) - 2))
+          } {
+            decrStackSize(certPos, 1)
+            decrStackSize(netherPos, 1)
+            decrStackSize(redstonePos, 1)
+            ItemUtils.addStackToSlots(fluixOut.copy(), this, 0 until getSizeInventory, false)
+            hadWork = true
+          }
         }
       }
       if (hadWork) {
@@ -69,6 +82,7 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
       } else {
         sleep()
       }
+      syncActivityMeta(isAwake)
       requestPowerIfNeeded()
     }
   })
@@ -92,7 +106,7 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
   override def getIdlePowerUsage = MachineGrower.idlePowerDraw
 
   override def isItemValidForSlot(slot: Int, stack: ItemStack) =
-    stack != null && (
+    stack != null && stack.getItem != null && (
       stack.getItem.isInstanceOf[IGrowableCrystal]
         || stack.getItem == netherQuartz
         || stack.getItem == redstoneDust
@@ -102,6 +116,4 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
   override def canExtractItem(slot: Int, stack: ItemStack, side: Int) = !isItemValidForSlot(slot, stack)
 
   override def shouldRefresh(oldBlock: Block, newBlock: Block, oldMeta: Int, newMeta: Int, world: World, x: Int, y: Int, z: Int) = oldBlock != newBlock
-  onWake.listen(() => worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, 1, 3))
-  onSleep.listen(() => worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, 0, 3))
 }

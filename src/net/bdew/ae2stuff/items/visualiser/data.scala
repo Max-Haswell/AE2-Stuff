@@ -35,21 +35,33 @@ class VisualisationData(var nodes: Seq[VNode], var links: Seq[VLink]) extends Ex
     } else {
       val nodeCount = in.readInt()
       val linkCount = in.readInt()
-      nodes = Vector.empty ++ (for (x <- 0 until nodeCount) yield {
+      if (nodeCount < 0 || linkCount < 0 || nodeCount > VisualisationData.MAX_ELEMENTS || linkCount > VisualisationData.MAX_ELEMENTS) {
+        AE2Stuff.logWarn("Visualisation data size out of bounds: nodes=%d, links=%d", nodeCount, linkCount)
+        nodes = Seq.empty
+        links = Seq.empty
+        return
+      }
+      val validNodeMask = (1L << VNodeFlags.maxId) - 1L
+      val validLinkMask = (1L << VLinkFlags.maxId) - 1L
+
+      nodes = Vector.empty ++ (for (_ <- 0 until nodeCount) yield {
         val x = in.readInt()
         val y = in.readInt()
         val z = in.readInt()
-        val f = in.readByte()
-        VNode(x, y, z, VNodeFlags.ValueSet.fromBitMask(Array(f.toLong)))
+        val f = (in.readByte() & 0xFFL) & validNodeMask
+        VNode(x, y, z, VNodeFlags.ValueSet.fromBitMask(Array(f)))
       })
 
-      links = for (x <- 0 until linkCount) yield {
+      links = (for (_ <- 0 until linkCount) yield {
         val n1 = in.readInt()
         val n2 = in.readInt()
         val c = in.readByte()
-        val f = in.readByte()
-        VLink(nodes(n1), nodes(n2), c, VLinkFlags.ValueSet.fromBitMask(Array(f.toLong)))
-      }
+        val f = (in.readByte() & 0xFFL) & validLinkMask
+        if (n1 >= 0 && n1 < nodes.size && n2 >= 0 && n2 < nodes.size)
+          Some(VLink(nodes(n1), nodes(n2), c, VLinkFlags.ValueSet.fromBitMask(Array(f))))
+        else
+          None
+      }).flatten
     }
   }
 
@@ -77,6 +89,7 @@ class VisualisationData(var nodes: Seq[VNode], var links: Seq[VLink]) extends Ex
 
 object VisualisationData {
   final val VERSION = 1
+  final val MAX_ELEMENTS = 65536
 }
 
 object VisualisationModes extends Enumeration {

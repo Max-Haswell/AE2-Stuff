@@ -27,15 +27,18 @@ object BlockWireless extends SimpleBlock("Wireless", MachineMaterial) with HasTE
   setHardness(1)
 
   override def breakBlock(world: World, x: Int, y: Int, z: Int, block: Block, meta: Int): Unit = {
-    getTE(world, x, y, z).doUnlink()
+    getTEOption(world, x, y, z).foreach(_.doUnlink())
     super.breakBlock(world, x, y, z, block, meta)
   }
 
   override def onBlockPlacedBy(world: World, x: Int, y: Int, z: Int, player: EntityLivingBase, stack: ItemStack) {
     super.onBlockPlacedBy(world, x, y, z, player, stack)
     if (player.isInstanceOf[EntityPlayer])
-      getTE(world, x, y, z).placingPlayer = player.asInstanceOf[EntityPlayer]
+      getTEOption(world, x, y, z).foreach(_.placingPlayer = player.asInstanceOf[EntityPlayer])
   }
+
+  private def getTEOption(world: World, x: Int, y: Int, z: Int): Option[TileWireless] =
+    Misc.asInstanceOpt(world.getTileEntity(x, y, z), classOf[TileWireless])
 
   override def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean = false
 

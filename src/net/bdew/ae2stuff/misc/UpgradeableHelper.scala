@@ -18,14 +18,19 @@ import net.minecraft.tileentity.TileEntity
 object UpgradeableHelper {
   lazy val networkTool = AE2Defs.items.networkTool()
 
-  def isNetworkTool(is: ItemStack) = networkTool.isSameAs(is)
+  def isNetworkTool(is: ItemStack) = is != null && networkTool.isSameAs(is)
 
-  def getNetworkToolObj(is: ItemStack, te: TileEntity) =
-    networkTool.maybeItem().get().asInstanceOf[IGuiItem]
-      .getGuiObject(is, te.getWorldObj, te.xCoord, te.yCoord, te.zCoord).asInstanceOf[INetworkTool]
+  def getNetworkToolObj(is: ItemStack, te: TileEntity): Option[INetworkTool] =
+    for {
+      stack <- Option(is)
+      tile <- Option(te)
+      item <- Option(networkTool.maybeItem().orNull()) if item.isInstanceOf[IGuiItem]
+      obj <- Option(item.asInstanceOf[IGuiItem].getGuiObject(stack, tile.getWorldObj, tile.xCoord, tile.yCoord, tile.zCoord))
+      if obj.isInstanceOf[INetworkTool]
+    } yield obj.asInstanceOf[INetworkTool]
 
   def findNetworktoolStack(player: EntityPlayer) = (for {
-    i <- 0 until player.inventory.getSizeInventory
+    i <- 0 until player.inventory.mainInventory.length
     stack <- Option(player.inventory.getStackInSlot(i))
     if UpgradeableHelper.networkTool.isSameAs(stack)
   } yield i).headOption

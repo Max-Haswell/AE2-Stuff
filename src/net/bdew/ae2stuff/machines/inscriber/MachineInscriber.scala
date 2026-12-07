@@ -30,7 +30,8 @@ object MachineInscriber extends Machine("Inscriber", BlockInscriber) with GuiPro
 
   AE2Stuff.onPostInit.listen { ev =>
     // Can't do this too early, causes error
-    Upgrades.SPEED.registerItem(new ItemStack(BlockInscriber), 5)
+    if (enabled)
+      Upgrades.SPEED.registerItem(new ItemStack(BlockInscriber), 5)
   }
 
   NetHandler.regServerHandler {

@@ -28,7 +28,8 @@ object MachineGrower extends Machine("Grower", BlockGrower) with GuiProvider wit
 
   AE2Stuff.onPostInit.listen { ev =>
     // Can't do this too early, causes error
-    Upgrades.SPEED.registerItem(new ItemStack(BlockGrower), 3)
+    if (enabled)
+      Upgrades.SPEED.registerItem(new ItemStack(BlockGrower), 3)
   }
 
   @SideOnly(Side.CLIENT)

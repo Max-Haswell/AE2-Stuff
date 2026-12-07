@@ -29,7 +29,7 @@ object Security {
   }
 
   def isNodeOnSecureNetwork(n: IGridNode): Boolean = {
-    if (n.getGrid == null) return false
+    if (n == null || n.getGrid == null) return false
     val gs = n.getGrid.getCache[ISecurityGrid](classOf[ISecurityGrid])
     if (gs == null) return false
     gs.isAvailable

@@ -43,18 +43,21 @@ class ContainerEncoder(val te: TileEncoder, player: EntityPlayer) extends BaseCo
       if (slot == patternSlot && button == 0 && modifiers == 0) {
         val playerStack = player.inventory.getItemStack
         val slotStack = slot.getStack
-        if (AE2Defs.items.encodedPattern().isSameAs(playerStack)) {
-          if (slotStack == null) {
-            slot.putStack(AE2Defs.materials.blankPattern().maybeStack(playerStack.stackSize).get())
-            player.inventory.setItemStack(null)
-            detectAndSendChanges()
-            return null
-          } else if (slotStack.stackSize + playerStack.stackSize <= slotStack.getMaxStackSize) {
-            slotStack.stackSize += playerStack.stackSize
-            slot.onSlotChanged()
-            player.inventory.setItemStack(null)
-            detectAndSendChanges()
-            return null
+        if (playerStack != null && AE2Defs.items.encodedPattern().isSameAs(playerStack)) {
+          val blankStack = AE2Defs.materials.blankPattern().maybeStack(playerStack.stackSize).orNull()
+          if (blankStack != null) {
+            if (slotStack == null) {
+              slot.putStack(blankStack)
+              player.inventory.setItemStack(null)
+              detectAndSendChanges()
+              return null
+            } else if (slotStack.stackSize + playerStack.stackSize <= slotStack.getMaxStackSize) {
+              slotStack.stackSize += playerStack.stackSize
+              slot.onSlotChanged()
+              player.inventory.setItemStack(null)
+              detectAndSendChanges()
+              return null
+            }
           }
         }
       }
@@ -71,19 +74,26 @@ class ContainerEncoder(val te: TileEncoder, player: EntityPlayer) extends BaseCo
   }
 
   override def transferStackInSlot(player: EntityPlayer, slot: Int): ItemStack = {
+    if (slot < 0 || slot >= inventorySlots.size()) return null
     val fromSlot = getSlot(slot)
+    if (fromSlot == null || !fromSlot.canTakeStack(player)) return null
+    if (fromSlot.inventory == te && fromSlot != patternSlot) return null
+
     val clickedStack = fromSlot.getStack
-    if (fromSlot.inventory == player.inventory && AE2Defs.items.encodedPattern().isSameAs(clickedStack)) {
+    if (clickedStack != null && fromSlot.inventory == player.inventory && AE2Defs.items.encodedPattern().isSameAs(clickedStack)) {
       val patternStack = patternSlot.getStack
-      if (patternStack == null) {
-        patternSlot.putStack(AE2Defs.materials.blankPattern().maybeStack(clickedStack.stackSize).get())
-        fromSlot.putStack(null)
-        return null
-      } else if (patternStack.stackSize + clickedStack.stackSize <= patternStack.getMaxStackSize) {
-        patternStack.stackSize += clickedStack.stackSize
-        patternSlot.onSlotChanged()
-        fromSlot.putStack(null)
-        return null
+      val blankStack = AE2Defs.materials.blankPattern().maybeStack(clickedStack.stackSize).orNull()
+      if (blankStack != null) {
+        if (patternStack == null) {
+          patternSlot.putStack(blankStack)
+          fromSlot.putStack(null)
+          return null
+        } else if (patternStack.stackSize + clickedStack.stackSize <= patternStack.getMaxStackSize) {
+          patternStack.stackSize += clickedStack.stackSize
+          patternSlot.onSlotChanged()
+          fromSlot.putStack(null)
+          return null
+        }
       }
     }
     super.transferStackInSlot(player, slot)
@@ -91,8 +101,8 @@ class ContainerEncoder(val te: TileEncoder, player: EntityPlayer) extends BaseCo
 
   override def detectAndSendChanges() {
     super.detectAndSendChanges()
-    if (!te.getWorldObj.isRemote) {
-      if (!te.getNode.isActive) {
+    if (te.getWorldObj != null && !te.getWorldObj.isRemote) {
+      if (te.getNode == null || !te.getNode.isActive) {
         player.closeScreen()
       }
     }

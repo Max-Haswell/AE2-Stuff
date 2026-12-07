@@ -36,8 +36,9 @@ object WailaWirelessDataProvider extends BaseDataProvider(classOf[TileWireless])
   }
 
   override def getBodyStrings(target: TileWireless, stack: ItemStack, acc: IWailaDataAccessor, cfg: IWailaConfigHandler): Iterable[String] = {
-    if (acc.getNBTData.hasKey("wireless_waila")) {
-      val data = acc.getNBTData.getCompoundTag("wireless_waila")
+    val nbt = acc.getNBTData
+    if (nbt != null && nbt.hasKey("wireless_waila")) {
+      val data = nbt.getCompoundTag("wireless_waila")
       if (data.getBoolean("connected")) {
         val pos = BlockRef.fromNBT(data.getCompoundTag("target"))
         List(

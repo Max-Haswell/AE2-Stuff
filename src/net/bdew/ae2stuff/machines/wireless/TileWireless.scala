@@ -29,10 +29,13 @@ class TileWireless extends TileDataSlots with GridTile with VariableIdlePower {
 
   var connection: IGridConnection = null
 
-  lazy val myPos = BlockRef.fromTile(this)
+  def myPos = BlockRef.fromTile(this)
 
   def isLinked = link.isDefined
-  def getLink = link flatMap (_.getTile[TileWireless](worldObj))
+
+  def getLink: Option[TileWireless] =
+    link.filter(p => worldObj != null && worldObj.blockExists(p.x, p.y, p.z))
+      .flatMap(_.getTile[TileWireless](worldObj))
 
   override def getFlags = util.EnumSet.of(GridFlags.DENSE_CAPACITY)
 
@@ -49,40 +52,62 @@ class TileWireless extends TileDataSlots with GridTile with VariableIdlePower {
   })
 
   def doLink(other: TileWireless): Boolean = {
-    if (other.link.isEmpty) {
+    if (other != null && other != this && this.link.isEmpty && other.link.isEmpty) {
       other.link.set(myPos)
       link.set(other.myPos)
-      setupConnection()
+      if (setupConnection()) {
+        true
+      } else {
+        other.link := None
+        this.link := None
+        false
+      }
     } else false
   }
 
   def doUnlink(): Unit = {
     breakConnection()
     getLink foreach { that =>
-      this.link := None
       that.link := None
     }
+    this.link := None
   }
 
   def setupConnection(): Boolean = {
     getLink foreach { that =>
-      connection = AEApi.instance().createGridConnection(this.getNode, that.getNode)
-      that.connection = connection
-      val dx = this.xCoord - that.xCoord
-      val dy = this.yCoord - that.yCoord
-      val dz = this.zCoord - that.zCoord
-      val distSq = dx.toDouble * dx + dy.toDouble * dy + dz.toDouble * dz
-      val totalPower = cfg.powerBase + cfg.powerDistanceMultiplier * distSq
-      val halfPower = totalPower / 2D
-      this.setIdlePowerUse(halfPower)
-      that.setIdlePowerUse(halfPower)
-      if (worldObj.blockExists(this.xCoord, this.yCoord, this.zCoord))
-        worldObj.setBlockMetadataWithNotify(this.xCoord, this.yCoord, this.zCoord, 1, 3)
-      if (worldObj.blockExists(that.xCoord, that.yCoord, that.zCoord))
-        worldObj.setBlockMetadataWithNotify(that.xCoord, that.yCoord, that.zCoord, 1, 3)
-      return true
+      if (that.link.contains(myPos) && this.getNode != null && that.getNode != null) {
+        if (this.connection != null) {
+          this.connection.destroy()
+          this.connection = null
+        }
+        if (that.connection != null && that.connection != this.connection) {
+          that.connection.destroy()
+          that.connection = null
+        }
+        connection = AEApi.instance().createGridConnection(this.getNode, that.getNode)
+        that.connection = connection
+        val dx = this.xCoord - that.xCoord
+        val dy = this.yCoord - that.yCoord
+        val dz = this.zCoord - that.zCoord
+        val distSq = dx.toDouble * dx + dy.toDouble * dy + dz.toDouble * dz
+        val totalPower = cfg.powerBase + cfg.powerDistanceMultiplier * distSq
+        val halfPower = totalPower / 2D
+        this.setIdlePowerUse(halfPower)
+        that.setIdlePowerUse(halfPower)
+        setActiveMetadata(this, active = true)
+        setActiveMetadata(that, active = true)
+        return true
+      }
     }
     false
+  }
+
+  private def setActiveMetadata(te: TileWireless, active: Boolean): Unit = {
+    val meta = if (active) 1 else 0
+    if (te.worldObj != null && !te.worldObj.isRemote && te.worldObj.blockExists(te.xCoord, te.yCoord, te.zCoord)) {
+      if (te.worldObj.getBlockMetadata(te.xCoord, te.yCoord, te.zCoord) != meta)
+        te.worldObj.setBlockMetadataWithNotify(te.xCoord, te.yCoord, te.zCoord, meta, 3)
+    }
   }
 
   def breakConnection(): Unit = {
@@ -91,13 +116,23 @@ class TileWireless extends TileDataSlots with GridTile with VariableIdlePower {
     connection = null
     setIdlePowerUse(0D)
     getLink foreach { other =>
+      if (other.connection != null)
+        other.connection.destroy()
       other.connection = null
       other.setIdlePowerUse(0D)
-      if (worldObj.blockExists(other.xCoord, other.yCoord, other.zCoord))
-        worldObj.setBlockMetadataWithNotify(other.xCoord, other.yCoord, other.zCoord, 0, 3)
+      setActiveMetadata(other, active = false)
     }
-    if (worldObj.blockExists(xCoord, yCoord, zCoord))
-      worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, 0, 3)
+    setActiveMetadata(this, active = false)
+  }
+
+  override def invalidate(): Unit = {
+    breakConnection()
+    super.invalidate()
+  }
+
+  override def onChunkUnload(): Unit = {
+    breakConnection()
+    super.onChunkUnload()
   }
 
   override def getMachineRepresentation: ItemStack = new ItemStack(BlockWireless)
