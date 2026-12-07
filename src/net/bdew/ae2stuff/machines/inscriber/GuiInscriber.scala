@@ -17,12 +17,14 @@ import net.bdew.lib.gui.widgets.{WidgetFillDataSlot, WidgetLabel}
 
 import scala.collection.mutable
 
-class GuiInscriber(cont: ContainerInscriber) extends BaseScreen(cont, if (cont.hasToolbox) 246 else 211, 176) {
+class GuiInscriber(cont: ContainerInscriber)
+  extends BaseScreen(cont, if (cont.toolboxSize == 5) 317 else if (cont.hasToolbox) 246 else 211, 176) {
   override def rect = new Rect(guiLeft, guiTop, 176, 176)
   override val background = AE2Textures.inscriberBackground
 
   val upgradesRect = new Rect(179, 0, 32, 104)
   val toolBoxRect = new Rect(178, 105, 68, 68)
+  val advToolBoxRect = new Rect(213, 64, 104, 104)
 
   override def initGui() {
     super.initGui()
@@ -39,6 +41,8 @@ class GuiInscriber(cont: ContainerInscriber) extends BaseScreen(cont, if (cont.h
     super.drawGuiContainerBackgroundLayer(f, x, y)
     widgets.drawTexture(upgradesRect + rect.origin, AE2Textures.upgradesBackground5)
     if (cont.hasToolbox)
-      widgets.drawTexture(toolBoxRect + rect.origin, AE2Textures.toolBoxBackground)
+      widgets.drawTexture(
+        if (cont.toolboxSize == 5) AE2Textures.advToolBoxBackground else AE2Textures.toolBoxBackground,
+        (if (cont.toolboxSize == 5) advToolBoxRect else toolBoxRect) + rect.origin)
   }
 }

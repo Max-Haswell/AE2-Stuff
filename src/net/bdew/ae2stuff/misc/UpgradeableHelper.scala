@@ -10,28 +10,30 @@
 package net.bdew.ae2stuff.misc
 
 import appeng.api.implementations.guiobjects.{IGuiItem, INetworkTool}
-import net.bdew.ae2stuff.AE2Defs
+import appeng.api.implementations.items.INetworkToolItem
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemStack
 import net.minecraft.tileentity.TileEntity
 
 object UpgradeableHelper {
-  lazy val networkTool = AE2Defs.items.networkTool()
+  // Как в AE2 rv3 (ContainerUpgradeable): инструментом считается любой предмет,
+  // реализующий INetworkToolItem - это покрывает и обычный Network Tool,
+  // и расширенный Advanced Network Tool (сетка 5x5 вместо 3x3).
+  def isNetworkTool(is: ItemStack) =
+    is != null && is.getItem != null && is.getItem.isInstanceOf[INetworkToolItem]
 
-  def isNetworkTool(is: ItemStack) = is != null && networkTool.isSameAs(is)
-
-  def getNetworkToolObj(is: ItemStack, te: TileEntity): Option[INetworkTool] =
+  def getNetworkToolObj(player: EntityPlayer, is: ItemStack, te: TileEntity): Option[INetworkTool] =
     for {
       stack <- Option(is)
       tile <- Option(te)
-      item <- Option(networkTool.maybeItem().orNull()) if item.isInstanceOf[IGuiItem]
-      obj <- Option(item.asInstanceOf[IGuiItem].getGuiObject(stack, tile.getWorldObj, tile.xCoord, tile.yCoord, tile.zCoord))
+      item <- Option(stack.getItem) if item.isInstanceOf[IGuiItem]
+      obj <- Option(item.asInstanceOf[IGuiItem].getGuiObject(stack, tile.getWorldObj, player, tile.xCoord, tile.yCoord, tile.zCoord))
       if obj.isInstanceOf[INetworkTool]
     } yield obj.asInstanceOf[INetworkTool]
 
   def findNetworktoolStack(player: EntityPlayer) = (for {
     i <- 0 until player.inventory.mainInventory.length
     stack <- Option(player.inventory.getStackInSlot(i))
-    if UpgradeableHelper.networkTool.isSameAs(stack)
+    if isNetworkTool(stack)
   } yield i).headOption
 }

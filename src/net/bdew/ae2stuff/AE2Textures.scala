@@ -20,4 +20,5 @@ object AE2Textures {
   val toolBoxBackground = Texture(inscriberTexture, 178, 86, 68, 68)
 
   val upgradesBackground5 = Texture("appliedenergistics2", "textures/guis/mac.png", 179, 0, 32, 104)
+  val advToolBoxBackground = Texture("appliedenergistics2", "textures/guis/advanced_toolbox.png", 0, 0, 104, 104)
 }

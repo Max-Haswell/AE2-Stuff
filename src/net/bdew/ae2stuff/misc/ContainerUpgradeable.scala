@@ -23,10 +23,17 @@ trait ContainerUpgradeable extends BaseContainer {
   var netToolObj: Option[INetworkTool] = None
   var upgradeInventory: IInventory = null
 
-  def initUpgradeable(te: TileEntity, upgradeInventory: IInventory, player: EntityPlayer, baseX: Int, baseY: Int, astc: (Slot) => Unit): Unit = {
+  def hasToolbox = netToolObj.isDefined
+
+  // Сторона сетки открытого Network Tool (3 для обычного, 5 для Advanced),
+  // 0 - если инструменты нет в инвентаре игрока.
+  def toolboxSize: Int = netToolObj.fold(0)(nt => math.max(1, nt.getSize()))
+
+  def initUpgradeable(te: TileEntity, upgradeInventory: IInventory, player: EntityPlayer, baseX: Int, baseY: Int,
+                      astc: (Slot) => Unit, advBaseX: Int = baseX, advBaseY: Int = baseY): Unit = {
     this.upgradeInventory = upgradeInventory
     netToolSlot = UpgradeableHelper.findNetworktoolStack(player)
-    netToolObj = netToolSlot flatMap (x => UpgradeableHelper.getNetworkToolObj(player.inventory.getStackInSlot(x), te))
+    netToolObj = netToolSlot flatMap (x => UpgradeableHelper.getNetworkToolObj(player, player.inventory.getStackInSlot(x), te))
 
     // Блокируем сам слот открытого Network Tool на уровне Slot, чтобы моды сортировки
     // (InventoryBogoSorter / InventoryTweaks) не могли переместить открытый инструмент.
@@ -44,14 +51,17 @@ trait ContainerUpgradeable extends BaseContainer {
       }
     }
 
+    // Сетка слотов размером size x size, как в AE2 rv3 (ContainerUpgradeable):
+    // yBias для инструментов больше 3x3 учтён в advBaseX/advBaseY вызывающей стороной.
     netToolObj foreach { nt =>
-      for (i <- 0 until 3; j <- 0 until 3) {
-        astc(new SlotValidating(nt, i + j * 3, baseX + i * 18, baseY + j * 18))
+      val size = toolboxSize
+      val gridX = if (size == 3) baseX else advBaseX
+      val gridY = if (size == 3) baseY else advBaseY
+      for (v <- 0 until size; u <- 0 until size) {
+        astc(new SlotValidating(nt, u + v * size, gridX + u * 18, gridY + v * 18))
       }
     }
   }
-
-  def hasToolbox = netToolObj.isDefined
 
   override def func_94530_a(stack: ItemStack, slot: Slot): Boolean = {
     if (slot != null && netToolSlot.exists(slot.isSlotInInventory(slot.inventory, _))) return false

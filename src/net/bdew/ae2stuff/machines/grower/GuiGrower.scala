@@ -14,10 +14,15 @@ import net.bdew.lib.Misc
 import net.bdew.lib.gui._
 import net.bdew.lib.gui.widgets.WidgetLabel
 
-class GuiGrower(cont: ContainerGrower) extends BaseScreen(cont, if (cont.hasToolbox) 246 else 211, 166) {
+class GuiGrower(cont: ContainerGrower)
+  extends BaseScreen(cont, if (cont.toolboxSize == 5) 290 else if (cont.hasToolbox) 246 else 211, 166) {
+  // Фон - только базовая область 176px (grower.png), остальное (полоса апгрейдов и
+  // сетка Network Tool) рисуется отдельно; при xSize > 256 UV фона заворачивался бы.
+  override def rect = new Rect(guiLeft, guiTop, 176, ySize)
   override val background = Texture(AE2Stuff.modId, "textures/gui/grower.png", rect)
   val upgradesRect = new Rect(179, 0, 32, 68)
   val toolBoxRect = new Rect(178, 86, 68, 68)
+  val advToolBoxRect = new Rect(178, 69, 104, 104)
   override def initGui() {
     super.initGui()
     widgets.add(new WidgetLabel(BlockGrower.getLocalizedName, 8, 6, Color.darkGray))
@@ -28,6 +33,8 @@ class GuiGrower(cont: ContainerGrower) extends BaseScreen(cont, if (cont.hasTool
     super.drawGuiContainerBackgroundLayer(f, x, y)
     widgets.drawTexture(upgradesRect + rect.origin, AE2Textures.upgradesBackground3)
     if (cont.hasToolbox)
-      widgets.drawTexture(toolBoxRect + rect.origin, AE2Textures.toolBoxBackground)
+      widgets.drawTexture(
+        if (cont.toolboxSize == 5) AE2Textures.advToolBoxBackground else AE2Textures.toolBoxBackground,
+        (if (cont.toolboxSize == 5) advToolBoxRect else toolBoxRect) + rect.origin)
   }
 }
