@@ -34,7 +34,7 @@ class GuiGrower(cont: ContainerGrower)
     widgets.drawTexture(upgradesRect + rect.origin, AE2Textures.upgradesBackground3)
     if (cont.hasToolbox)
       widgets.drawTexture(
-        if (cont.toolboxSize == 5) AE2Textures.advToolBoxBackground else AE2Textures.toolBoxBackground,
-        (if (cont.toolboxSize == 5) advToolBoxRect else toolBoxRect) + rect.origin)
+        (if (cont.toolboxSize == 5) advToolBoxRect else toolBoxRect) + rect.origin,
+        if (cont.toolboxSize == 5) AE2Textures.advToolBoxBackground else AE2Textures.toolBoxBackground)
   }
 }
