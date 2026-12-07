@@ -15,7 +15,6 @@ import net.bdew.ae2stuff.machines.grower.BlockGrower
 import net.bdew.ae2stuff.machines.inscriber.BlockInscriber
 import net.bdew.ae2stuff.machines.wireless.BlockWireless
 import net.bdew.lib.CreativeTabContainer
-import net.minecraft.init.Items
 import net.minecraft.item.Item
 
 object CreativeTabs extends CreativeTabContainer {
@@ -26,7 +25,7 @@ object CreativeTabs extends CreativeTabContainer {
       Item.getItemFromBlock(BlockInscriber),
       Item.getItemFromBlock(BlockWireless),
       ItemVisualiser,
-      Items.quartz
+      net.minecraft.init.Items.quartz
     ).find(_ != null).get
 
   val main = new Tab("bdew.ae2stuff", findTabIcon)
