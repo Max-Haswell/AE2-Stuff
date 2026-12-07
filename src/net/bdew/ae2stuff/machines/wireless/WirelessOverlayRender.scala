@@ -24,7 +24,7 @@ object WirelessOverlayRender extends WorldOverlayRenderer {
         tile <- pos.getTile[TileWireless](Client.world)
         other <- tile.link.value
       } {
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT)
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_CURRENT_BIT)
 
         GL11.glDisable(GL11.GL_LIGHTING)
         GL11.glDisable(GL11.GL_TEXTURE_2D)

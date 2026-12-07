@@ -28,11 +28,16 @@ object TuningLoader {
 
   case class StackPartColored(name: String, color: String) extends StackRef
 
+  case class CndMachineEnabled(name: String) extends net.bdew.lib.recipes.Condition
+
   class Parser extends RecipeParser with GenericConfigParser {
     def specMaterial = "M" ~> ":" ~> ident ^^ StackMaterial
     def specPart = "P" ~> ":" ~> ident ^^ StackPart
     def specPartColored = "C" ~> ":" ~> ident ~ "/" ~ ident ^^ { case name ~ sl ~ color => StackPartColored(name, color) }
     override def spec = specMaterial | specPart | specPartColored | super.spec
+
+    def cndMachineEnabled = "MachineEnabled" ~> str ^^ CndMachineEnabled
+    override def condition = cndMachineEnabled | super.condition
   }
 
   val loader = new RecipeLoader with GenericConfigLoader {
@@ -47,6 +52,16 @@ object TuningLoader {
         s.get()
       else
         error("Unable to resolve %s", name)
+    }
+
+    override def resolveCondition(cond: net.bdew.lib.recipes.Condition): Boolean = cond match {
+      case CndMachineEnabled(name) =>
+        val machines = Tuning.getOrAddSection("Machines")
+        machines.hasValue(name) && {
+          val sec = machines.getSection(name)
+          sec.hasValue("Enabled") && sec.getBoolean("Enabled")
+        }
+      case _ => super.resolveCondition(cond)
     }
 
     override def getConcreteStack(s: StackRef, cnt: Int) = s match {
@@ -69,7 +84,7 @@ object TuningLoader {
       val nl = System.getProperty("line.separator")
       val f = new FileWriter(new File(AE2Stuff.configDir, "readme.txt"))
       f.write("Any .cfg files in this directory will be loaded after the internal configuration, in alphabetic order" + nl)
-      f.write("Files in 'overrides' directory with matching names cab be used to override internal configuration" + nl)
+      f.write("Files in 'overrides' directory with matching names can be used to override internal configuration" + nl)
       f.close()
     }
 

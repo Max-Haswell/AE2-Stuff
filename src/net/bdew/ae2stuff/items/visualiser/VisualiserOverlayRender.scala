@@ -18,7 +18,7 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
   var currentLinks = new VisualisationData()
   var dense, normal = Seq.empty[VLink]
 
-  val staticList = GL11.glGenLists(1)
+  private var staticList = -1
   var needListRefresh = true
 
   final val SIZE = 0.2D
@@ -115,11 +115,16 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
 
         val mode = ItemVisualiser.getMode(stack)
 
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT)
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_CURRENT_BIT)
 
         GL11.glDisable(GL11.GL_LIGHTING)
         GL11.glDisable(GL11.GL_TEXTURE_2D)
         GL11.glDisable(GL11.GL_DEPTH_TEST)
+
+        if (staticList == -1) {
+          staticList = GL11.glGenLists(1)
+          needListRefresh = true
+        }
 
         if (needListRefresh) {
           needListRefresh = false

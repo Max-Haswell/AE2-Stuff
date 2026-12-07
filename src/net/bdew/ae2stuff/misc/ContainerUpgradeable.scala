@@ -62,7 +62,7 @@ trait ContainerUpgradeable extends BaseContainer {
   }
 
   override def slotClick(slotNum: Int, button: Int, modifiers: Int, player: EntityPlayer): ItemStack = {
-    if (slotNum > 0 && slotNum < inventorySlots.size() && netToolSlot.isDefined) {
+    if (slotNum >= 0 && slotNum < inventorySlots.size() && netToolSlot.isDefined) {
       val slot = getSlot(slotNum)
       if (slot.isSlotInInventory(player.inventory, netToolSlot.get))
         return null

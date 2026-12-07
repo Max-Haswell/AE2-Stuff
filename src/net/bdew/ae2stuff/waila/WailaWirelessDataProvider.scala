@@ -27,7 +27,7 @@ object WailaWirelessDataProvider extends BaseDataProvider(classOf[TileWireless])
         "connected" -> true,
         "target" -> pos,
         "channels" -> (if (te.connection != null) te.connection.getUsedChannels else 0),
-        "power" -> te.getIdlePowerUsage
+        "power" -> (te.getIdlePowerUsage * 2D)
       ))
     } else {
       tag.setTag("wireless_waila", NBT("connected" -> false))

@@ -1,0 +1,261 @@
+name: Релизная сборка AE2 Stuff rv3
+
+# При каждом push с внесёнными изменениями создаётся полноценный релиз
+# (НЕ предрелиз и НЕ черновик) с автоинкрементом номера:
+# например, после AE2.Stuff.rv3-v0.5.1.9 выпускается AE2.Stuff.rv3-v0.5.1.10.
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Опубликовать GitHub Release (снять галочку — только проверить сборку)'
+        type: boolean
+        default: true
+      update_deps:
+        description: 'Проверить и обновить зависимости GTNH до последних версий перед сборкой'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+# Не отменяем идущие релизы: каждое изменение получает свой релиз по очереди.
+concurrency:
+  group: release-ae2stuff-rv3
+  cancel-in-progress: false
+
+env:
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g'
+
+jobs:
+  build-and-release:
+    name: Сборка и выпуск релиза
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Получение исходного кода и тегов
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Установка Java 8 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Кэш Gradle и ForgeGradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/minecraft
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('build.gradle', 'build.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Проверка русской локализации (ru_RU.lang vs en_US.lang)
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          en_lines = Path("resources/assets/ae2stuff/lang/en_US.lang").read_text(encoding="utf-8").splitlines()
+          ru_lines = Path("resources/assets/ae2stuff/lang/ru_RU.lang").read_text(encoding="utf-8").splitlines()
+          assert len(en_lines) == len(ru_lines), f"Количество строк не совпадает: en_US={len(en_lines)}, ru_RU={len(ru_lines)}"
+
+          ph = re.compile(r"%[sd]")
+          for idx, (en, ru) in enumerate(zip(en_lines, ru_lines), start=1):
+              if not en.strip():
+                  assert not ru.strip(), f"Строка {idx}: ожидалась пустая строка в ru_RU"
+                  continue
+              ek, ev = en.split("=", 1)
+              rk, rv = ru.split("=", 1)
+              assert ek == rk, f"Строка {idx}: несовпадение ключей {ek} != {rk}"
+              assert ph.findall(ev) == ph.findall(rv), f"Строка {idx} ({ek}): несовпадение подстановок"
+          print(f"Локализация проверена: {len(ru_lines)} строк, 100% соответствие ключей и подстановок.")
+          PY
+
+      - name: Вычисление следующей релизной версии (+1)
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          BASE_VER="$(sed -n 's/^ae2stuff\.version=//p' build.properties | head -n 1 | tr -d '[:space:]')"
+          DEFAULT_BUILD="$(sed -n 's/^ae2stuff\.build=//p' build.properties | head -n 1 | tr -d '[:space:]')"
+          [ -n "$BASE_VER" ] || { echo "::error::ae2stuff.version не найден в build.properties"; exit 1; }
+          [ -n "$DEFAULT_BUILD" ] || DEFAULT_BUILD=9
+
+          PREFIX="AE2.Stuff.rv3-v${BASE_VER}."
+
+          # Собираем уже существующие номера как из git-тегов, так и из опубликованных GitHub Releases
+          TAG_NUMS="$(git tag -l "${PREFIX}*" | sed -E "s|^AE2\.Stuff\.rv3-v${BASE_VER//./\\.}\.([0-9]+)$|\1|" | grep -E '^[0-9]+$' || true)"
+          REL_NUMS="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq 'map(select(.draft == false and .prerelease == false)) | .[].tag_name' 2>/dev/null \
+            | sed -E "s|^AE2\.Stuff\.rv3-v${BASE_VER//./\\.}\.([0-9]+)$|\1|" | grep -E '^[0-9]+$' || true)"
+
+          MAX_EXIST="$(printf '%s\n%s\n' "$TAG_NUMS" "$REL_NUMS" | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)"
+
+          if [ -n "$MAX_EXIST" ]; then
+            PREV_TAG="${PREFIX}${MAX_EXIST}"
+            if [ "$MAX_EXIST" -lt "$DEFAULT_BUILD" ]; then
+              NEXT_BUILD=$((DEFAULT_BUILD + 1))
+            else
+              NEXT_BUILD=$((MAX_EXIST + 1))
+            fi
+          else
+            PREV_TAG=""
+            NEXT_BUILD=$((DEFAULT_BUILD + 1))
+          fi
+
+          # Если текущий коммит уже помечен тегом AE2.Stuff.rv3-vX.Y.Z.N (например, при ручном перезапуске), переиспользуем его
+          EXISTING_ON_HEAD="$(git tag --points-at HEAD | grep -E "^AE2\.Stuff\.rv3-v${BASE_VER//./\\.}\.[0-9]+$" | sort -V | tail -n 1 || true)"
+          if [ -n "$EXISTING_ON_HEAD" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            NEXT_BUILD="${EXISTING_ON_HEAD##*.}"
+            PREV_TAG="$(git tag -l "${PREFIX}*" | grep -vxF "$EXISTING_ON_HEAD" | sort -V | tail -n 1 || true)"
+          fi
+
+          FULL_VER="${BASE_VER}.${NEXT_BUILD}"
+          RELEASE_TAG="AE2.Stuff.rv3-v${FULL_VER}"
+
+          echo "build_num=${NEXT_BUILD}" >> "$GITHUB_OUTPUT"
+          echo "full_version=${FULL_VER}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "prev_tag=${PREV_TAG}" >> "$GITHUB_OUTPUT"
+
+          echo "Следующая релизная версия: ${RELEASE_TAG} (предыдущая: ${PREV_TAG:-AE2.Stuff.rv3-v${BASE_VER}.${DEFAULT_BUILD}})"
+          echo "### Релизная версия: \`${RELEASE_TAG}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Проверка и обновление зависимостей GTNH до последних версий
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.update_deps }}
+        run: |
+          chmod +x .github/scripts/update-gtnh-deps.sh
+          bash .github/scripts/update-gtnh-deps.sh build.properties
+
+      - name: Сборка релизной версии мода
+        run: |
+          chmod +x gradlew
+          set +e
+          ./gradlew --no-daemon --stacktrace \
+            -PskipDepUpdate \
+            -PreleaseVersion="${{ steps.ver.outputs.full_version }}" \
+            setupCIWorkspace build > build.log 2>&1
+          RC=$?
+          if [ "$RC" -ne 0 ]; then
+            echo "=== Хвост build.log ==="
+            tail -n 120 build.log
+            echo "### Ошибка сборки Gradle" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            python3 - <<'PY'
+          import pathlib
+          lines = pathlib.Path("build.log").read_text(errors="replace").splitlines()
+          err = [l for l in lines if any(k in l for k in ("error:", "FAILURE:", "What went wrong", "Could not", "Caused by:", "Execution failed"))]
+          msg = "\n".join((err[:25] or lines[-25:]))[-2500:]
+          msg = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Gradle build failed::{msg}")
+          PY
+            exit "$RC"
+          fi
+          tail -n 40 build.log
+
+      - name: Проверка собранных релизных JAR-файлов
+        run: |
+          set -euo pipefail
+          V="${{ steps.ver.outputs.full_version }}"
+          MAIN_JAR="build/libs/AE2.Stuff.rv3-v${V}.jar"
+          DEV_JAR="build/libs/AE2.Stuff.rv3-v${V}-dev.jar"
+          SRC_JAR="build/libs/AE2.Stuff.rv3-v${V}-sources.jar"
+
+          ls -lh build/libs/
+          for f in "$MAIN_JAR" "$DEV_JAR" "$SRC_JAR"; do
+            test -s "$f" || { echo "::error::Отсутствует или пуст артефакт $f"; exit 1; }
+          done
+
+          # Проверяем наличие скомпилированных классов мода, подстановку версии и русскую локализацию
+          unzip -l "$MAIN_JAR" | grep -q 'net/bdew/ae2stuff/AE2Stuff.class' \
+            || { echo "::error::$MAIN_JAR не содержит скомпилированных классов мода"; exit 1; }
+          unzip -p "$MAIN_JAR" mcmod.info | grep -q "\"version\": \"${V}\"" \
+            || { echo "::error::mcmod.info внутри $MAIN_JAR не содержит версию ${V}"; exit 1; }
+          if unzip -p "$MAIN_JAR" mcmod.info | grep -q 'AE2STUFF_VER'; then
+            echo "::error::Токен AE2STUFF_VER не был заменён в mcmod.info"
+            exit 1
+          fi
+          unzip -p "$MAIN_JAR" assets/ae2stuff/lang/ru_RU.lang | iconv -f UTF-8 -t UTF-8 >/dev/null
+
+          # Проверка версии байткода (Java 8 -> major 52)
+          MAJOR=$(unzip -p "$MAIN_JAR" net/bdew/ae2stuff/AE2Stuff.class | od -An -tu1 -j7 -N1 | tr -d ' ')
+          echo "Bytecode major version: $MAJOR"
+          if [ -z "$MAJOR" ] || [ "$MAJOR" -gt 52 ]; then
+            echo "::error::Версия байткода ($MAJOR) выше Java 8 (52)"
+            exit 1
+          fi
+
+      - name: Загрузка артефактов в GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.ver.outputs.release_tag }}
+          path: |
+            build/libs/AE2.Stuff.rv3-v${{ steps.ver.outputs.full_version }}.jar
+            build/libs/AE2.Stuff.rv3-v${{ steps.ver.outputs.full_version }}-dev.jar
+            build/libs/AE2.Stuff.rv3-v${{ steps.ver.outputs.full_version }}-sources.jar
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Генерация описания релиза
+        run: |
+          chmod +x .github/scripts/generate-release-notes.sh
+          bash .github/scripts/generate-release-notes.sh \
+            release-notes.md \
+            "${{ steps.ver.outputs.full_version }}" \
+            "${{ steps.ver.outputs.prev_tag }}"
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Публикация полноценного релиза на GitHub
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.ver.outputs.release_tag }}"
+          V="${{ steps.ver.outputs.full_version }}"
+
+          MAIN_JAR="build/libs/AE2.Stuff.rv3-v${V}.jar"
+          DEV_JAR="build/libs/AE2.Stuff.rv3-v${V}-dev.jar"
+          SRC_JAR="build/libs/AE2.Stuff.rv3-v${V}-sources.jar"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              --draft=false \
+              --prerelease=false \
+              --latest
+            gh release upload "$TAG" "$MAIN_JAR" "$DEV_JAR" "$SRC_JAR" --clobber
+          else
+            gh release create "$TAG" \
+              "$MAIN_JAR" "$DEV_JAR" "$SRC_JAR" \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              --latest
+          fi
+
+          # Дополнительная проверка через API: релиз обязан быть НЕ черновиком и НЕ предрелизом
+          IS_PRE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.prerelease')"
+          IS_DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.draft')"
+          if [ "$IS_PRE" != "false" ] || [ "$IS_DRAFT" != "false" ]; then
+            echo "::error::Релиз $TAG помечен как prerelease=$IS_PRE или draft=$IS_DRAFT!"
+            exit 1
+          fi
+
+          echo "Опубликован релиз: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"

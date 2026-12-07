@@ -1,13 +1,9 @@
 buildscript {
-    configurations.all {
-        resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
-    }
     repositories {
         mavenCentral()
-        mavenLocal()
         maven {
             name = "forge"
-            url = "http://files.minecraftforge.net/maven"
+            url = "https://maven.minecraftforge.net/"
         }
         maven {
             name = "sonatype"
@@ -15,81 +11,159 @@ buildscript {
         }
     }
     dependencies {
-        classpath 'net.minecraftforge.gradle:ForgeGradle:1.2-SNAPSHOT'
+        classpath('com.anatawa12.forge:ForgeGradle:1.2-1.1.+') {
+            changing = true
+        }
+    }
+}
+
+// Автоматическая проверка и обновление версий зависимостей GTNH перед чтением build.properties.
+// Отключить при необходимости можно флагом -PskipDepUpdate.
+if (!project.hasProperty('skipDepUpdate')) {
+    def propsFile = file("build.properties")
+    if (propsFile.exists()) {
+        def gtnhMaven = "https://nexus.gtnewhorizons.com/repository/public/com/github/GTNewHorizons"
+        def gtnhArtifacts = [
+            "bdlib.version"     : "bdlib",
+            "ae2.version"       : "Applied-Energistics-2-Unofficial",
+            "nei.version"       : "NotEnoughItems",
+            "ccc.version"       : "CodeChickenCore",
+            "waila.version"     : "waila",
+            "buildcraft.version": "BuildCraft",
+            "gtnhlib.version"   : "GTNHLib",
+            "baubles.version"   : "Baubles-Expanded",
+        ]
+        def text = propsFile.getText("UTF-8")
+        def changed = false
+        gtnhArtifacts.each { propKey, artifact ->
+            def curMatcher = (text =~ /(?m)^${java.util.regex.Pattern.quote(propKey)}=(.+)$/)
+            if (!curMatcher.find()) return
+            def currentVer = curMatcher.group(1).trim()
+            try {
+                def conn = new URL("${gtnhMaven}/${artifact}/maven-metadata.xml").openConnection()
+                conn.connectTimeout = 10000
+                conn.readTimeout = 15000
+                conn.setRequestProperty("User-Agent", "AE2-Stuff-Gradle-Updater")
+                def xml = conn.inputStream.getText("UTF-8")
+                def versions = []
+                def m = (xml =~ /<version>([^<]+)<\/version>/)
+                while (m.find()) {
+                    def v = m.group(1).trim()
+                    if (!v.endsWith("-pre") && !v.endsWith("-snapshot")) {
+                        versions << v
+                    }
+                }
+                def latestVer = versions ? versions.last() : null
+                if (latestVer && latestVer != currentVer) {
+                    logger.lifecycle("[GTNH Deps] Обновление ${artifact}: ${currentVer} -> ${latestVer}")
+                    text = text.replaceFirst(/(?m)^${java.util.regex.Pattern.quote(propKey)}=.+$/, "${propKey}=${latestVer}")
+                    changed = true
+                } else if (latestVer) {
+                    logger.lifecycle("[GTNH Deps] Актуально ${artifact}: ${currentVer}")
+                }
+            } catch (Throwable t) {
+                logger.warn("[GTNH Deps] Не удалось проверить ${artifact} (${t.message}), используется закреплённая версия ${currentVer}")
+            }
+        }
+        if (changed) {
+            propsFile.setText(text, "UTF-8")
+        }
     }
 }
 
 apply plugin: 'scala'
 apply plugin: 'forge'
+apply plugin: 'maven-publish'
 
-file "build.properties" withReader {
-    def prop = new Properties()
-    prop.load(it)
-    ext.config = new ConfigSlurper().parse prop
-}
+def prop = new Properties()
+file("build.properties").withReader("UTF-8") { prop.load(it) }
+ext.config = new ConfigSlurper().parse(prop)
 
 if (project.hasProperty('forgeOverride')) {
     config.forge.version = forgeOverride
 }
 
-if (project.hasProperty('buildnum')) {
-    ext.simpleVersion = "${config.ae2stuff.version}.${project.buildnum}"
+if (project.hasProperty('releaseVersion') && project.releaseVersion.toString().trim()) {
+    ext.simpleVersion = project.releaseVersion.toString().trim()
+} else if (project.hasProperty('buildnum') && project.buildnum.toString().trim()) {
+    ext.simpleVersion = "${config.ae2stuff.version}.${project.buildnum.toString().trim()}"
 } else {
-    ext.simpleVersion = "${config.ae2stuff.version}-DEV"
+    ext.simpleVersion = "${config.ae2stuff.version}.${config.ae2stuff.build}"
 }
 
-version = simpleVersion + '-mc' + config.minecraft.version
+// Минимальная совместимая версия bdlib в @Mod dependencies (без суффикса -GTNH, чтобы FML парсил диапазон)
+ext.minBdlibVersion = "1.9.4.109"
 
+version = simpleVersion
 group = "net.bdew"
-archivesBaseName = "ae2stuff-rv3"
+archivesBaseName = "AE2.Stuff.rv3"
+
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
 
 minecraft {
     version = "${config.minecraft.version}-${config.forge.version}"
-    replace("BDLIB_VER", config.bdlib.version)
+    replace("BDLIB_VER", minBdlibVersion.toString())
     replace("AE2STUFF_VER", simpleVersion.toString())
 }
 
 repositories {
     mavenCentral()
     maven {
-        name = "bdew"
-        url = "http://jenkins.bdew.net/maven"
+        name = "GTNH Maven"
+        url = "https://nexus.gtnewhorizons.com/repository/public/"
     }
     maven {
-        name = "chickenbones"
-        url = "http://chickenbones.net/maven"
+        name = "CurseMaven"
+        url = "https://cursemaven.com"
     }
     maven {
-        name "waila"
-        url "http://mobiusstrip.eu/maven"
-    }
-    ivy {
-        name "CoFHLib"
-        artifactPattern "http://addons-origin.cursecdn.com/files/${config.cofhlib.cf}/[module]-[revision](-[classifier])(.[ext])"
-    }
-    ivy {
-        name "BuildCraft"
-        artifactPattern "http://www.mod-buildcraft.com/releases/BuildCraft/[revision]/[module]-[revision]-[classifier].[ext]"
+        name = "OvermindDL1 Forge mirror"
+        url = "https://gregtech.overminddl1.com/"
     }
 }
 
 dependencies {
-    compile "net.bdew:bdlib:${config.bdlib.version}-mc${config.minecraft.version}:dev"
-
-    compile "codechicken:NotEnoughItems:${config.minecraft.version}-${config.nei.version}:dev"
-    compile "codechicken:CodeChickenLib:${config.minecraft.version}-${config.ccl.version}:dev"
-    compile "codechicken:CodeChickenCore:${config.minecraft.version}-${config.ccc.version}:dev"
-
-    compile "com.mod-buildcraft:buildcraft:${config.buildcraft.version}:dev"
-    compile ":CoFHLib:${config.cofhlib.version}:dev@jar"
-
-    compile module("mcp.mobius.waila:Waila:${config.waila.version}_${config.minecraft.version}") {
-        transitive = false // WAILA is depending on an invalid combination of CCC/NEI that doesn't run...
+    // Ядро bdlib и Applied Energistics 2 rv3 из GTNH
+    compile("com.github.GTNewHorizons:bdlib:${config.bdlib.version}:dev") {
+        transitive = false
+    }
+    compile("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:${config.ae2.version}:dev") {
+        transitive = false
+    }
+    compile("com.github.GTNewHorizons:GTNHLib:${config.gtnhlib.version}:dev") {
+        transitive = false
+    }
+    compile("com.github.GTNewHorizons:Baubles-Expanded:${config.baubles.version}:api") {
+        transitive = false
     }
 
-    compile module("appeng:appliedenergistics2:${config.ae2.version}:dev") {
-        transitive = false // AE2 Depends on a lot of crap, some of it not readily available anywhere that i know
+    // NEI + CodeChickenCore (в CCC 1.5.x от GTNH уже встроен CodeChickenLib)
+    compile("com.github.GTNewHorizons:NotEnoughItems:${config.nei.version}:dev") {
+        transitive = false
     }
+    compile("com.github.GTNewHorizons:CodeChickenCore:${config.ccc.version}:dev") {
+        transitive = false
+    }
+
+    // Интеграции WAILA, BuildCraft и CoFH API (IDismantleable)
+    compile("com.github.GTNewHorizons:waila:${config.waila.version}:dev") {
+        transitive = false
+    }
+    compile("com.github.GTNewHorizons:BuildCraft:${config.buildcraft.version}:dev") {
+        transitive = false
+    }
+    compile("curse.maven:cofh-core-69162:${config.cofhcore.cf}") {
+        transitive = false
+    }
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(ScalaCompile) {
+    scalaCompileOptions.encoding = 'UTF-8'
 }
 
 import org.apache.tools.ant.filters.ReplaceTokens
@@ -102,11 +176,11 @@ sourceSets {
         resources {
             srcDir 'resources'
         }
-        output.resourcesDir = output.classesDir // Hack for IDEA
     }
 }
 
 processResources {
+    filteringCharset = 'UTF-8'
     inputs.property "tokens", minecraft.replacements
     from(sourceSets.main.resources.srcDirs) {
         include 'mcmod.info'
@@ -115,27 +189,36 @@ processResources {
 
     from(sourceSets.main.resources.srcDirs) {
         exclude 'mcmod.info'
+        exclude '**/*.psd'
+    }
+}
+
+jar {
+    archiveName = "AE2.Stuff.rv3-v${simpleVersion}.jar"
+    exclude "**/*.psd"
+    manifest {
+        attributes 'FMLAT': 'ae2stuff_at.cfg'
     }
 }
 
 task sourceJar(type: Jar) {
-    classifier "sources"
+    archiveName = "AE2.Stuff.rv3-v${simpleVersion}-sources.jar"
+    classifier = "sources"
+    exclude "**/*.psd"
 }
 
-task deobfJar(type: Jar) {
+task deobfJar(type: Jar, dependsOn: classes) {
     from sourceSets.main.output
+    archiveName = "AE2.Stuff.rv3-v${simpleVersion}-dev.jar"
     exclude "**/*.psd"
-    classifier "dev"
-    duplicatesStrategy "exclude"
-}
-
-
-jar {
-    exclude "**/*.psd"
+    classifier = "dev"
+    duplicatesStrategy = "exclude"
+    manifest {
+        attributes 'FMLAT': 'ae2stuff_at.cfg'
+    }
 }
 
 afterEvaluate { project ->
-    // Fudge the inputs of api/source jars so we get the version after replacements
     tasks.getByPath(":sourceJar").from(tasks.getByPath(":sourceMainScala").outputs.files)
 }
 
@@ -144,38 +227,22 @@ artifacts {
     archives deobfJar
 }
 
-apply plugin: 'maven-publish'
-
-publishing {
-    publications {
-        maven(MavenPublication) {
-            artifact deobfJar
-            artifact sourceJar
-        }
-    }
-    repositories {
-        maven {
-            url "file://var/www/maven"
+task updateDependencies {
+    group = "GTNH"
+    description = "Проверяет и обновляет зависимости GTNH в build.properties до последних релизных версий"
+    doLast {
+        exec {
+            commandLine 'bash', '.github/scripts/update-gtnh-deps.sh', 'build.properties'
         }
     }
 }
 
-
-apply plugin: 'curseforge'
-
-curse {
-    projectId = config.curseforge.id
-    apiKey = project.hasProperty("curseForgeApiKey") ? project.curseForgeApiKey : ""
-    releaseType = 'alpha'
-
-    artifact = jar
-    changelog = project.hasProperty("changelog") ? project.changelog : "No changelog available"
-
-    additionalArtifact deobfJar
-    additionalArtifact sourceJar
-
-    relatedProject 'bdlib': 'requiredLibrary'
-    relatedProject 'applied-energistics-2': 'requiredLibrary'
-    relatedProject 'notenoughitems': 'optionalLibrary'
-    relatedProject 'waila': 'optionalLibrary'
+publishing {
+    publications {
+        maven(MavenPublication) {
+            artifact jar
+            artifact deobfJar
+            artifact sourceJar
+        }
+    }
 }

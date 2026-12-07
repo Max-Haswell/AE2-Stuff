@@ -42,9 +42,13 @@ object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
   }
 
   def getMode(stack: ItemStack) = {
-    if (stack.hasTagCompound)
-      VisualisationModes(stack.getTagCompound.getByte("mode"))
-    else
+    if (stack.hasTagCompound) {
+      val id = stack.getTagCompound.getByte("mode").toInt
+      if (id >= 0 && id < VisualisationModes.maxId)
+        VisualisationModes(id)
+      else
+        VisualisationModes.FULL
+    } else
       VisualisationModes.FULL
   }
 
@@ -55,7 +59,8 @@ object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
 
   NetHandler.regServerHandler {
     case (MsgVisualisationMode(mode), player) =>
-      if (player.inventory.getCurrentItem != null && player.inventory.getCurrentItem.getItem == this) {
+      if (mode != null && VisualisationModes.modes.contains(mode) &&
+        player.inventory.getCurrentItem != null && player.inventory.getCurrentItem.getItem == this) {
         setMode(player.inventory.getCurrentItem, mode)
 
         import net.bdew.lib.helpers.ChatHelper._

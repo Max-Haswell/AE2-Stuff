@@ -31,6 +31,7 @@ object OverlayRenderHandler {
   @SubscribeEvent
   def onRenderWorldLastEvent(ev: RenderWorldLastEvent): Unit = {
     val p = Client.player
+    if (p == null) return
     val dx = p.lastTickPosX + (p.posX - p.lastTickPosX) * ev.partialTicks
     val dy = p.lastTickPosY + (p.posY - p.lastTickPosY) * ev.partialTicks
     val dz = p.lastTickPosZ + (p.posZ - p.lastTickPosZ) * ev.partialTicks
@@ -53,9 +54,11 @@ object OverlayRenderHandler {
   def renderFloatingText(text: String, x: Double, y: Double, z: Double, color: Int): Unit = {
     val renderManager = RenderManager.instance
     val fontRenderer = Client.fontRenderer
+    if (renderManager == null || fontRenderer == null) return
     val tessellator = Tessellator.instance
 
     val scale = 0.027F
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT)
     GL11.glColor4f(1f, 1f, 1f, 0.5f)
     GL11.glPushMatrix()
     GL11.glTranslated(x, y, z)
@@ -70,10 +73,11 @@ object OverlayRenderHandler {
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA)
 
     val yOffset = -4
+    val textWidth = fontRenderer.getStringWidth(text)
+    val stringMiddle = textWidth / 2
 
     GL11.glDisable(GL11.GL_TEXTURE_2D)
     tessellator.startDrawingQuads()
-    val stringMiddle = fontRenderer.getStringWidth(text) / 2
     tessellator.setColorRGBA_F(0.0F, 0.0F, 0.0F, 0.5F)
     tessellator.addVertex(-stringMiddle - 1, -1 + yOffset, 0.0D)
     tessellator.addVertex(-stringMiddle - 1, 8 + yOffset, 0.0D)
@@ -81,14 +85,11 @@ object OverlayRenderHandler {
     tessellator.addVertex(stringMiddle + 1, -1 + yOffset, 0.0D)
     tessellator.draw()
     GL11.glEnable(GL11.GL_TEXTURE_2D)
-    GL11.glColor4f(1f, 1f, 1f, 0.5f)
-    fontRenderer.drawString(text, -fontRenderer.getStringWidth(text) / 2, yOffset, color)
+    fontRenderer.drawString(text, -stringMiddle, yOffset, (color & 0x00FFFFFF) | 0x20000000)
     GL11.glEnable(GL11.GL_DEPTH_TEST)
     GL11.glDepthMask(true)
-    fontRenderer.drawString(text, -fontRenderer.getStringWidth(text) / 2, yOffset, color)
-    GL11.glEnable(GL11.GL_LIGHTING)
-    GL11.glDisable(GL11.GL_BLEND)
-    GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F)
+    fontRenderer.drawString(text, -stringMiddle, yOffset, color)
     GL11.glPopMatrix()
+    GL11.glPopAttrib()
   }
 }

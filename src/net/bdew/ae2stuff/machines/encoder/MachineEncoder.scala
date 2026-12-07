@@ -32,17 +32,18 @@ object MachineEncoder extends Machine("Encoder", BlockEncoder) with GuiProvider 
   import net.bdew.lib.nbt._
 
   NetHandler.regServerHandler {
-    case (MsgSetRecipe(recipe), player) =>
-      player.addChatMessage(new ChatComponentText("Your client version of AE2 Stuff, please update")
+    case (MsgSetRecipe(_), player) =>
+      player.addChatMessage(new ChatComponentText("Your client version of AE2 Stuff is outdated, please update")
         .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)))
 
     case (MsgSetRecipe2(recipe), player) =>
       Misc.asInstanceOpt(player.openContainer, classOf[ContainerEncoder]).foreach { cont =>
         for ((slotNum, recIdx) <- cont.te.slots.recipe.zipWithIndex) {
-          if (recipe.isDefinedAt(recIdx))
-            cont.te.setInventorySlotContents(recIdx, cont.te.findMatchingRecipeStack(recipe(recIdx) map (_.stack)))
+          val items = recipe.getOrElse(recIdx, List.empty).take(64).flatMap(s => Option(s).flatMap(x => Option(x.stack))).filter(_.getItem != null)
+          if (items.nonEmpty)
+            cont.te.setInventorySlotContents(slotNum, cont.te.findMatchingRecipeStack(items))
           else
-            cont.te.setInventorySlotContents(recIdx, null)
+            cont.te.setInventorySlotContents(slotNum, null)
         }
         cont.updateRecipe()
       }
@@ -50,11 +51,15 @@ object MachineEncoder extends Machine("Encoder", BlockEncoder) with GuiProvider 
     case (MsgSetRecipe3(data), player) =>
       Misc.asInstanceOpt(player.openContainer, classOf[ContainerEncoder]).foreach { cont =>
         for ((slotNum, recIdx) <- cont.te.slots.recipe.zipWithIndex) {
-          val items = data.tag.getList[NBTTagCompound](slotNum.toString) map ItemStack.loadItemStackFromNBT
+          val items =
+            if (data != null && data.tag != null)
+              data.tag.getList[NBTTagCompound](recIdx.toString).take(64).flatMap(t => Option(ItemStack.loadItemStackFromNBT(t))).filter(_.getItem != null)
+            else
+              Seq.empty
           if (items.nonEmpty)
-            cont.te.setInventorySlotContents(recIdx, cont.te.findMatchingRecipeStack(items))
+            cont.te.setInventorySlotContents(slotNum, cont.te.findMatchingRecipeStack(items))
           else
-            cont.te.setInventorySlotContents(recIdx, null)
+            cont.te.setInventorySlotContents(slotNum, null)
         }
         cont.updateRecipe()
       }

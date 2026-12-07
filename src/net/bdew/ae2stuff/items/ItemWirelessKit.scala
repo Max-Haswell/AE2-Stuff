@@ -26,10 +26,9 @@ import net.minecraft.world.World
 object ItemWirelessKit extends SimpleItem("WirelessKit") with ItemLocationStore {
   setMaxStackSize(1)
 
-  def checkSecurity(t1: TileWireless, t2: TileWireless, p: EntityPlayer) = {
+  def checkSecurity(t: TileWireless, p: EntityPlayer) = {
     val pid = Security.getPlayerId(p)
-    Security.playerHasPermission(t1.getNode.getGrid, pid, SecurityPermissions.BUILD) &&
-      Security.playerHasPermission(t2.getNode.getGrid, pid, SecurityPermissions.BUILD)
+    t.getNode != null && Security.playerHasPermission(t.getNode.getGrid, pid, SecurityPermissions.BUILD)
   }
 
   override def onItemUse(stack: ItemStack, player: EntityPlayer, world: World, x: Int, y: Int, z: Int, side: Int, xOff: Float, yOff: Float, zOff: Float): Boolean = {
@@ -40,7 +39,7 @@ object ItemWirelessKit extends SimpleItem("WirelessKit") with ItemLocationStore 
       pos.getTile[TileWireless](world) foreach { tile =>
         val pid = Security.getPlayerId(player)
         // Check that the player can modify the network
-        if (!Security.playerHasPermission(tile.getNode.getGrid, pid, SecurityPermissions.BUILD)) {
+        if (!checkSecurity(tile, player)) {
           player.addChatMessage(L("ae2stuff.wireless.tool.security.player").setColor(Color.RED))
         } else if (hasLocation(stack)) {
           // Have other location - start connecting
@@ -57,7 +56,7 @@ object ItemWirelessKit extends SimpleItem("WirelessKit") with ItemLocationStore 
               // Check that the other tile is still around
               case Some(other: TileWireless) =>
                 // And check that the player can modify it too
-                if (!Security.playerHasPermission(other.getNode.getGrid, pid, SecurityPermissions.BUILD)) {
+                if (!checkSecurity(other, player)) {
                   player.addChatMessage(L("ae2stuff.wireless.tool.security.player").setColor(Color.RED))
                 } else {
                   // Player can modify both sides - unlink current connections if any

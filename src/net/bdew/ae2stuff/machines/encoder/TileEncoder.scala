@@ -83,19 +83,27 @@ class TileEncoder extends TileExtended with GridTile with PersistentInventoryTil
       allStacks = toAdd.toList ++ allStacks
     }
 
-    val storage = node.getGrid.getCache[IStorageGrid](classOf[IStorageGrid]).getItemInventory.getStorageList
-
-    for {
-      stack <- allStacks
-      found <- Option(storage.findPrecise(AEItemStack.create(stack)))
-    } {
-      val copy = found.getItemStack.copy()
-      copy.stackSize = 1
-      return copy
+    val grid = if (node != null) node.getGrid else null
+    if (grid != null) {
+      val storageGrid = grid.getCache[IStorageGrid](classOf[IStorageGrid])
+      if (storageGrid != null && storageGrid.getItemInventory != null) {
+        val storage = storageGrid.getItemInventory.getStorageList
+        for {
+          stack <- allStacks
+          aeStack <- Option(AEItemStack.create(stack))
+          found <- Option(storage.findPrecise(aeStack))
+        } {
+          val copy = found.getItemStack.copy()
+          copy.stackSize = 1
+          return copy
+        }
+      }
     }
 
-    // Get the virst variant if we can't find any matches
-    allStacks.head
+    // Get the first variant if we can't find any matches
+    val first = allStacks.head.copy()
+    first.stackSize = 1
+    first
   }
 
   override def afterTileBreakSave(t: NBTTagCompound): NBTTagCompound = {

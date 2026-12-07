@@ -39,7 +39,8 @@ object MachineInscriber extends Machine("Inscriber", BlockInscriber) with GuiPro
         slot match {
           case "top" => cont.te.topLocked := lock
           case "bottom" => cont.te.bottomLocked := lock
-          case _ => sys.error("Invalid slot")
+          case other =>
+            AE2Stuff.logWarn("Invalid slot '%s' in MsgSetLock from player %s", other, player.getCommandSenderName)
         }
       }
   }

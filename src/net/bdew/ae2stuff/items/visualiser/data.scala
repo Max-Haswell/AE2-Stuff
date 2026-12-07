@@ -31,7 +31,7 @@ class VisualisationData(var nodes: Seq[VNode], var links: Seq[VLink]) extends Ex
   override def readExternal(in: ObjectInput): Unit = {
     val ver = in.readInt()
     if (ver != VisualisationData.VERSION) {
-      AE2Stuff.logWarn("Visualisation data version mismatch, expected %d, got %d - make sure client/server versions are not mismatched")
+      AE2Stuff.logWarn("Visualisation data version mismatch, expected %d, got %d - make sure client/server versions are not mismatched", VisualisationData.VERSION, ver)
     } else {
       val nodeCount = in.readInt()
       val linkCount = in.readInt()

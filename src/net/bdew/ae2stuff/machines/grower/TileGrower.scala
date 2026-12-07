@@ -46,8 +46,8 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
         val invZipped = inv.zipWithIndex.filter(_._1 != null)
         for ((stack, slot) <- invZipped if stack.getItem.isInstanceOf[IGrowableCrystal]) {
           var ns = stack
-          for (i <- 0 to upgrades.cards(Upgrades.SPEED) if stack.getItem.isInstanceOf[IGrowableCrystal])
-            ns = stack.getItem.asInstanceOf[IGrowableCrystal].triggerGrowth(stack)
+          for (i <- 0 to upgrades.cards(Upgrades.SPEED) if ns != null && ns.getItem.isInstanceOf[IGrowableCrystal])
+            ns = ns.getItem.asInstanceOf[IGrowableCrystal].triggerGrowth(ns)
           setInventorySlotContents(slot, ns)
           hadWork = true
         }

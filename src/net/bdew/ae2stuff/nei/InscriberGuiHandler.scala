@@ -34,17 +34,21 @@ object InscriberGuiHandler extends IContainerInputHandler with IContainerTooltip
   val recipesRect = Rect(82, 39, 26, 16)
 
   override def handleTooltip(guiContainer: GuiContainer, x: Int, y: Int, list: util.List[String]): util.List[String] = {
-    if (guiContainer.isInstanceOf[GuiInscriber] && recipesRect.contains(Point(x - guiContainer.guiLeft, y - guiContainer.guiTop)))
-      list.add(Misc.toLocal("ae2stuff.gui.recipes"))
+    guiContainer match {
+      case gui: GuiInscriber if recipesRect.contains(Point(x, y) - gui.rect.origin) =>
+        list.add(Misc.toLocal("ae2stuff.gui.recipes"))
+      case _ =>
+    }
     list
   }
 
   override def mouseClicked(guiContainer: GuiContainer, x: Int, y: Int, button: Int): Boolean = {
-    if (guiContainer.isInstanceOf[GuiInscriber] && recipesRect.contains(Point(x - guiContainer.guiLeft, y - guiContainer.guiTop))) {
-      GuiCraftingRecipe.openRecipeGui("inscriber")
-      true
+    guiContainer match {
+      case gui: GuiInscriber if recipesRect.contains(Point(x, y) - gui.rect.origin) =>
+        GuiCraftingRecipe.openRecipeGui("inscriber")
+        true
+      case _ => false
     }
-    else false
   }
 
 }

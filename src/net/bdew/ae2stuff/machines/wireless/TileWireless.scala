@@ -71,11 +71,15 @@ class TileWireless extends TileDataSlots with GridTile with VariableIdlePower {
       val dx = this.xCoord - that.xCoord
       val dy = this.yCoord - that.yCoord
       val dz = this.zCoord - that.zCoord
-      val power = cfg.powerBase + cfg.powerDistanceMultiplier * (dx * dx + dy * dy + dz * dz)
-      this.setIdlePowerUse(power)
-      that.setIdlePowerUse(power)
-      worldObj.setBlockMetadataWithNotify(this.xCoord, this.yCoord, this.zCoord, 1, 3)
-      worldObj.setBlockMetadataWithNotify(that.xCoord, that.yCoord, that.zCoord, 1, 3)
+      val distSq = dx.toDouble * dx + dy.toDouble * dy + dz.toDouble * dz
+      val totalPower = cfg.powerBase + cfg.powerDistanceMultiplier * distSq
+      val halfPower = totalPower / 2D
+      this.setIdlePowerUse(halfPower)
+      that.setIdlePowerUse(halfPower)
+      if (worldObj.blockExists(this.xCoord, this.yCoord, this.zCoord))
+        worldObj.setBlockMetadataWithNotify(this.xCoord, this.yCoord, this.zCoord, 1, 3)
+      if (worldObj.blockExists(that.xCoord, that.yCoord, that.zCoord))
+        worldObj.setBlockMetadataWithNotify(that.xCoord, that.yCoord, that.zCoord, 1, 3)
       return true
     }
     false
@@ -89,9 +93,11 @@ class TileWireless extends TileDataSlots with GridTile with VariableIdlePower {
     getLink foreach { other =>
       other.connection = null
       other.setIdlePowerUse(0D)
-      worldObj.setBlockMetadataWithNotify(other.xCoord, other.yCoord, other.zCoord, 0, 3)
+      if (worldObj.blockExists(other.xCoord, other.yCoord, other.zCoord))
+        worldObj.setBlockMetadataWithNotify(other.xCoord, other.yCoord, other.zCoord, 0, 3)
     }
-    worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, 0, 3)
+    if (worldObj.blockExists(xCoord, yCoord, zCoord))
+      worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, 0, 3)
   }
 
   override def getMachineRepresentation: ItemStack = new ItemStack(BlockWireless)
