@@ -44,7 +44,8 @@ object InscriberGuiHandler extends IContainerInputHandler with IContainerTooltip
 
   override def mouseClicked(guiContainer: GuiContainer, x: Int, y: Int, button: Int): Boolean = {
     guiContainer match {
-      case gui: GuiInscriber if recipesRect.contains(Point(x, y) - gui.rect.origin) =>
+      case gui: GuiInscriber if button == 0 && recipesRect.contains(Point(x, y) - gui.rect.origin) &&
+        (gui.mc == null || gui.mc.thePlayer == null || gui.mc.thePlayer.inventory.getItemStack == null) =>
         GuiCraftingRecipe.openRecipeGui("inscriber")
         true
       case _ => false

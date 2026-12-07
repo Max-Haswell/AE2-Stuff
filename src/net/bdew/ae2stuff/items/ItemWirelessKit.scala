@@ -13,6 +13,7 @@ import java.util
 
 import appeng.api.config.SecurityPermissions
 import appeng.api.exceptions.FailedConnection
+import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.ae2stuff.grid.Security
 import net.bdew.ae2stuff.machines.wireless.{BlockWireless, TileWireless}
 import net.bdew.ae2stuff.misc.ItemLocationStore
@@ -108,6 +109,7 @@ object ItemWirelessKit extends SimpleItem("WirelessKit") with ItemLocationStore 
     true
   }
 
+  @SideOnly(Side.CLIENT)
   override def addInformation(stack: ItemStack, player: EntityPlayer, tips: util.List[_], detailed: Boolean): Unit = {
     val list = tips.asInstanceOf[util.List[String]]
     if (hasLocation(stack)) {

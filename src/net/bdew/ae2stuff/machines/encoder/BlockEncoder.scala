@@ -29,6 +29,7 @@ object BlockEncoder extends SimpleBlock("Encoder", MachineMaterial) with HasTE[T
 
   setHardness(1)
 
+  var sideIcon: IIcon = null
   var topIconOn: IIcon = null
   var topIconOff: IIcon = null
 
@@ -39,7 +40,7 @@ object BlockEncoder extends SimpleBlock("Encoder", MachineMaterial) with HasTE[T
       else
         topIconOff
     else
-      blockIcon
+      sideIcon
 
   override def setFacing(world: World, x: Int, y: Int, z: Int, facing: ForgeDirection): Unit =
     Misc.asInstanceOpt(world.getTileEntity(x, y, z), TEClass).foreach(_.rotation := facing)
@@ -60,7 +61,8 @@ object BlockEncoder extends SimpleBlock("Encoder", MachineMaterial) with HasTE[T
 
   @SideOnly(Side.CLIENT)
   override def registerBlockIcons(reg: IIconRegister) {
-    blockIcon = reg.registerIcon(Misc.iconName(modId, name, "side"))
+    sideIcon = reg.registerIcon(Misc.iconName(modId, name, "side"))
+    blockIcon = sideIcon
     topIconOn = reg.registerIcon(Misc.iconName(modId, name, "top_on"))
     topIconOff = reg.registerIcon(Misc.iconName(modId, name, "top_off"))
   }

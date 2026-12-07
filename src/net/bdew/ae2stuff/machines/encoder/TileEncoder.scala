@@ -51,7 +51,8 @@ class TileEncoder extends TileExtended with GridTile with PersistentInventoryTil
   }
 
   def encodePattern(): ItemStack = {
-    if (encodedPattern == null || getResult == null || !getRecipe.exists(_ != null) || getStackInSlot(slots.patterns) == null)
+    val res = getResult
+    if (encodedPattern == null || res == null || res.getItem == null || res.stackSize <= 0 || !getRecipe.exists(_ != null) || getStackInSlot(slots.patterns) == null)
       return null
 
     val newStack = new ItemStack(encodedPattern)

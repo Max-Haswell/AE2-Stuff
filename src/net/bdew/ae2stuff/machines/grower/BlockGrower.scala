@@ -30,6 +30,7 @@ object BlockGrower extends SimpleBlock("Grower", MachineMaterial) with HasTE[Til
   var iconOn: IIcon = null
   var iconOff: IIcon = null
 
+  @SideOnly(Side.CLIENT)
   override def getIcon(side: Int, meta: Int) =
     if (meta == 1)
       iconOn
@@ -49,6 +50,7 @@ object BlockGrower extends SimpleBlock("Grower", MachineMaterial) with HasTE[Til
   override def registerBlockIcons(reg: IIconRegister) {
     iconOn = reg.registerIcon(Misc.iconName(modId, name, "main_on"))
     iconOff = reg.registerIcon(Misc.iconName(modId, name, "main_off"))
+    blockIcon = iconOff
   }
 
   override def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean = {

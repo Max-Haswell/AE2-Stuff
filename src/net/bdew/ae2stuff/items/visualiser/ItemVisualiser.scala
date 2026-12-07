@@ -14,6 +14,7 @@ import java.util.Locale
 
 import appeng.api.config.SecurityPermissions
 import appeng.api.networking.{GridFlags, IGridConnection, IGridHost, IGridNode}
+import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.ae2stuff.grid.Security
 import net.bdew.ae2stuff.misc.ItemLocationStore
 import net.bdew.ae2stuff.network.{MsgVisualisationData, MsgVisualisationMode, NetHandler}
@@ -146,6 +147,7 @@ object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
     }
   }
 
+  @SideOnly(Side.CLIENT)
   override def addInformation(stack: ItemStack, player: EntityPlayer, list: util.List[_], extended: Boolean): Unit = {
     val strings = list.asInstanceOf[util.List[String]]
     strings.add("%s %s%s".format(

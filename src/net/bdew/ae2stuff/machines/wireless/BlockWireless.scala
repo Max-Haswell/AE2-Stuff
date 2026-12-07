@@ -69,5 +69,6 @@ object BlockWireless extends SimpleBlock("Wireless", MachineMaterial) with HasTE
     icon_off_side = reg.registerIcon(Misc.iconName(modId, name, "side_off"))
     icon_on_top = reg.registerIcon(Misc.iconName(modId, name, "top_on"))
     icon_off_top = reg.registerIcon(Misc.iconName(modId, name, "top_off"))
+    blockIcon = icon_off_side
   }
 }

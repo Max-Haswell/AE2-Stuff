@@ -32,6 +32,7 @@ object BlockInscriber extends SimpleBlock("Inscriber", MachineMaterial) with Has
   var sideIconOn: IIcon = null
   var sideIconOff: IIcon = null
 
+  @SideOnly(Side.CLIENT)
   override def getIcon(side: Int, meta: Int) =
     if (side == ForgeDirection.UP.ordinal() || side == ForgeDirection.DOWN.ordinal())
       topIcon
@@ -54,6 +55,7 @@ object BlockInscriber extends SimpleBlock("Inscriber", MachineMaterial) with Has
     sideIconOn = reg.registerIcon(Misc.iconName(modId, name, "side_on"))
     sideIconOff = reg.registerIcon(Misc.iconName(modId, name, "side_off"))
     topIcon = reg.registerIcon(Misc.iconName(modId, name, "top"))
+    blockIcon = sideIconOff
   }
 
   override def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean = {
