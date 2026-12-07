@@ -30,7 +30,7 @@ trait ContainerUpgradeable extends BaseContainer {
   def toolboxSize: Int = netToolObj.fold(0)(nt => math.max(1, nt.getSize()))
 
   def initUpgradeable(te: TileEntity, upgradeInventory: IInventory, player: EntityPlayer, baseX: Int, baseY: Int,
-                      astc: (Slot) => Unit, advBaseX: Int = baseX, advBaseY: Int = baseY): Unit = {
+                      astc: (Slot) => Unit)(advBaseX: Int = baseX, advBaseY: Int = baseY): Unit = {
     this.upgradeInventory = upgradeInventory
     netToolSlot = UpgradeableHelper.findNetworktoolStack(player)
     netToolObj = netToolSlot flatMap (x => UpgradeableHelper.getNetworkToolObj(player, player.inventory.getStackInSlot(x), te))

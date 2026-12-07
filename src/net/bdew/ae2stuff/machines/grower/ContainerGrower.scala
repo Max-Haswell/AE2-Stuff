@@ -25,7 +25,7 @@ class ContainerGrower(te: TileGrower, player: EntityPlayer) extends BaseContaine
 
   bindPlayerInventory(player.inventory, 8, 84, 142)
 
-  initUpgradeable(te, te.upgrades, player, 186, 94, addSlotToContainer(_), advBaseY = 77)
+  initUpgradeable(te, te.upgrades, player, 186, 94, addSlotToContainer(_))(advBaseY = 77)
 
   override def canInteractWith(p: EntityPlayer) =
     te.isUseableByPlayer(p) && BlockGrower.canPlayerModifyBlock(te.getWorldObj, te.xCoord, te.yCoord, te.zCoord, p)
