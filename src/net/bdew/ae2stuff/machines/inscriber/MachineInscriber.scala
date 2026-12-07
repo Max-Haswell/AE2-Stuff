@@ -36,14 +36,16 @@ object MachineInscriber extends Machine("Inscriber", BlockInscriber) with GuiPro
 
   NetHandler.regServerHandler {
     case (MsgSetLock(slot, lock), player) =>
-      Misc.asInstanceOpt(player.openContainer, classOf[ContainerInscriber]).foreach { cont =>
-        slot match {
-          case "top" => cont.te.topLocked := lock
-          case "bottom" => cont.te.bottomLocked := lock
-          case other =>
-            AE2Stuff.logWarn("Invalid slot '%s' in MsgSetLock from player %s", other, player.getCommandSenderName)
+      Misc.asInstanceOpt(player.openContainer, classOf[ContainerInscriber])
+        .filter(_.canInteractWith(player))
+        .foreach { cont =>
+          slot match {
+            case "top" => cont.te.topLocked := lock
+            case "bottom" => cont.te.bottomLocked := lock
+            case other =>
+              AE2Stuff.logWarn("Invalid slot '%s' in MsgSetLock from player %s", other, player.getCommandSenderName)
+          }
         }
-      }
   }
 
   @SideOnly(Side.CLIENT)

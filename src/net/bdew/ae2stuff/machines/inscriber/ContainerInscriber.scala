@@ -29,5 +29,6 @@ class ContainerInscriber(val te: TileInscriber, player: EntityPlayer) extends Ba
 
   initUpgradeable(te, te.upgrades, player, 186, 113, addSlotToContainer(_))
 
-  override def canInteractWith(p: EntityPlayer) = te.isUseableByPlayer(p)
+  override def canInteractWith(p: EntityPlayer) =
+    te.isUseableByPlayer(p) && BlockInscriber.canPlayerModifyBlock(te.getWorldObj, te.xCoord, te.yCoord, te.zCoord, p)
 }

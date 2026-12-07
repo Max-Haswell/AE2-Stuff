@@ -9,10 +9,10 @@
 
 package net.bdew.ae2stuff.machines.encoder
 
-import java.util
-
+import appeng.api.config.FuzzyMode
 import appeng.api.networking.events.{MENetworkEventSubscribe, MENetworkPowerStatusChange}
 import appeng.api.networking.storage.IStorageGrid
+import appeng.api.storage.data.IAEItemStack
 import appeng.util.item.AEItemStack
 import net.bdew.ae2stuff.AE2Defs
 import net.bdew.ae2stuff.grid.GridTile
@@ -72,42 +72,64 @@ class TileEncoder extends TileExtended with GridTile with PersistentInventoryTil
     newStack
   }
 
+  private def sanitizeWildcard(stack: ItemStack): ItemStack = {
+    val copy = stack.copy()
+    copy.stackSize = 1
+    if (copy.getItemDamage == OreDictionary.WILDCARD_VALUE)
+      copy.setItemDamage(0)
+    copy
+  }
+
   def findMatchingRecipeStack(stacks: Iterable[ItemStack]): ItemStack = {
     import scala.collection.JavaConversions._
 
-    // This is a hack to fix various borked NEI handlers, e.g. IC2
-    var allStacks = stacks
-    for (x <- stacks if x.getItemDamage == OreDictionary.WILDCARD_VALUE && x.getMaxDamage < x.getItemDamage) {
-      val toAdd = new util.ArrayList[ItemStack]()
-      x.getItem.getSubItems(x.getItem, null, toAdd)
-      allStacks = toAdd.toList.filter(s => s != null && s.getItem != null) ++ allStacks
-    }
+    val validStacks = stacks.filter(s => s != null && s.getItem != null)
+    if (validStacks.isEmpty) return null
 
     val grid = if (node != null) node.getGrid else null
     if (grid != null) {
       val storageGrid = grid.getCache[IStorageGrid](classOf[IStorageGrid])
       if (storageGrid != null && storageGrid.getItemInventory != null) {
         val storage = storageGrid.getItemInventory.getStorageList
-        for {
-          stack <- allStacks
-          aeStack <- Option(AEItemStack.create(stack))
-          found <- Option(storage.findPrecise(aeStack))
-        } {
-          val copy = found.getItemStack.copy()
+        var craftableFallback: IAEItemStack = null
+        for (stack <- validStacks) {
+          val matches: Iterable[IAEItemStack] =
+            if (stack.getItemDamage == OreDictionary.WILDCARD_VALUE) {
+              val probe = sanitizeWildcard(stack)
+              Option(AEItemStack.create(probe))
+                .map(ae => storage.findFuzzy(ae, FuzzyMode.IGNORE_ALL).toIterable)
+                .getOrElse(Iterable.empty)
+            } else {
+              Option(AEItemStack.create(stack))
+                .flatMap(ae => Option(storage.findPrecise(ae)))
+                .toIterable
+            }
+
+          for (found <- matches if found != null) {
+            if (found.getStackSize > 0) {
+              val copy = found.getItemStack.copy()
+              copy.stackSize = 1
+              return copy
+            } else if (craftableFallback == null) {
+              craftableFallback = found
+            }
+          }
+        }
+        if (craftableFallback != null) {
+          val copy = craftableFallback.getItemStack.copy()
           copy.stackSize = 1
           return copy
         }
       }
     }
 
-    // Get the first variant if we can't find any matches
-    val first = allStacks.head.copy()
-    first.stackSize = 1
-    first
+    // Fallback to the first variant (with WILDCARD_VALUE normalized to 0)
+    sanitizeWildcard(validStacks.head)
   }
 
   override def afterTileBreakSave(t: NBTTagCompound): NBTTagCompound = {
     t.removeTag("ae_node")
+    t.removeTag("rotation")
     t
   }
 

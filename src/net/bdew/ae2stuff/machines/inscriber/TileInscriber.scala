@@ -152,15 +152,24 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
 
   private def isNamePress(s: ItemStack): Boolean = s != null && namePress.isSameAs(s)
 
+  private def areTagsEqual(a: ItemStack, b: ItemStack): Boolean = {
+    val ta = a.getTagCompound
+    val tb = b.getTagCompound
+    val emptyA = ta == null || ta.hasNoTags
+    val emptyB = tb == null || tb.hasNoTags
+    if (emptyA && emptyB) true
+    else if (emptyA != emptyB) false
+    else ta.equals(tb)
+  }
+
   private def isSameRecipeStack(recStack: ItemStack, slotStack: ItemStack): Boolean = {
     if (recStack == null || slotStack == null) return recStack == slotStack
     if (recStack.getItem != slotStack.getItem) return false
     if (recStack.getItemDamage != OreDictionary.WILDCARD_VALUE &&
       slotStack.getItemDamage != OreDictionary.WILDCARD_VALUE &&
-      recStack.getHasSubtypes &&
       recStack.getItemDamage != slotStack.getItemDamage)
       return false
-    ItemStack.areItemStackTagsEqual(recStack, slotStack)
+    areTagsEqual(recStack, slotStack)
   }
 
   def findNamePressOutput: Option[ItemStack] = {
@@ -178,13 +187,22 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
         if (sb.nonEmpty && sub.nonEmpty) sb.append(" ")
         sb.append(sub)
       }
-      val res = middle.copy()
-      res.stackSize = 1
-      if (!res.hasTagCompound) res.setTagCompound(new NBTTagCompound)
-      val disp = if (res.getTagCompound.hasKey("display", 10)) res.getTagCompound.getCompoundTag("display") else new NBTTagCompound
-      disp.setString("Name", sb.toString())
-      res.getTagCompound.setTag("display", disp)
-      Some(res)
+      val newName = sb.toString()
+      if (newName.isEmpty) {
+        if (!middle.hasDisplayName) return None
+        val res = middle.copy()
+        res.stackSize = 1
+        res.func_135074_t() // Clear custom display name
+        if (res.getTagCompound != null && res.getTagCompound.hasNoTags)
+          res.setTagCompound(null)
+        Some(res)
+      } else {
+        if (middle.hasDisplayName && middle.getDisplayName == newName) return None
+        val res = middle.copy()
+        res.stackSize = 1
+        res.setStackDisplayName(newName)
+        Some(res)
+      }
     } else None
   }
 

@@ -9,6 +9,8 @@
 
 package net.bdew.ae2stuff.items.visualiser
 
+import java.util.UUID
+
 import cpw.mods.fml.common.FMLCommonHandler
 import cpw.mods.fml.common.eventhandler.SubscribeEvent
 import cpw.mods.fml.common.gameevent.PlayerEvent.{PlayerChangedDimensionEvent, PlayerLoggedOutEvent, PlayerRespawnEvent}
@@ -21,7 +23,7 @@ object VisualiserPlayerTracker {
 
   case class Entry(pos: BlockRef, dim: Int, last: Long)
 
-  var map = mutable.Map.empty[EntityPlayer, Entry]
+  var map = mutable.Map.empty[UUID, Entry]
 
   def init() {
     FMLCommonHandler.instance().bus().register(this)
@@ -30,20 +32,22 @@ object VisualiserPlayerTracker {
   def clear() = map.clear()
 
   def needToUpdate(player: EntityPlayer, pos: BlockRef, dim: Int): Boolean = {
-    if (map.isDefinedAt(player)) {
-      val last = map(player)
-      val now = player.worldObj.getTotalWorldTime
-      if (last.pos != pos || last.dim != dim || last.last < now - 100) {
-        map += player -> Entry(pos, dim, player.worldObj.getTotalWorldTime)
+    if (player == null || player.getUniqueID == null || player.worldObj == null) return false
+    val id = player.getUniqueID
+    val now = player.worldObj.getTotalWorldTime
+    map.get(id) match {
+      case Some(last) if last.pos == pos && last.dim == dim && math.abs(now - last.last) < 100 =>
+        false
+      case _ =>
+        map.put(id, Entry(pos, dim, now))
         true
-      } else false
-    } else {
-      map += player -> Entry(pos, dim, player.worldObj.getTotalWorldTime)
-      true
     }
   }
 
-  def reset(player: EntityPlayer) = map -= player
+  def reset(player: EntityPlayer): Unit = {
+    if (player != null && player.getUniqueID != null)
+      map -= player.getUniqueID
+  }
 
   @SubscribeEvent
   def handlePlayerLogout(ev: PlayerLoggedOutEvent) = reset(ev.player)

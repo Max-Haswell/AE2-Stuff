@@ -31,6 +31,16 @@ object ItemWirelessKit extends SimpleItem("WirelessKit") with ItemLocationStore 
     t.getNode != null && Security.playerHasPermission(t.getNode.getGrid, pid, SecurityPermissions.BUILD)
   }
 
+  override def onItemRightClick(stack: ItemStack, world: World, player: EntityPlayer): ItemStack = {
+    if (player.isSneaking && hasLocation(stack)) {
+      val copy = stack.copy()
+      clearLocation(copy)
+      copy
+    } else {
+      stack
+    }
+  }
+
   override def onItemUse(stack: ItemStack, player: EntityPlayer, world: World, x: Int, y: Int, z: Int, side: Int, xOff: Float, yOff: Float, zOff: Float): Boolean = {
     import net.bdew.lib.helpers.ChatHelper._
     val pos = BlockRef(x, y, z)
@@ -52,6 +62,9 @@ object ItemWirelessKit extends SimpleItem("WirelessKit") with ItemLocationStore 
             // Same block - clear the location
             clearLocation(stack)
           } else {
+            if (!world.blockExists(otherPos.x, otherPos.y, otherPos.z) && world.getChunkProvider != null) {
+              world.getChunkProvider.loadChunk(otherPos.x >> 4, otherPos.z >> 4)
+            }
             otherPos.getTile[TileWireless](world) match {
               // Check that the other tile is still around
               case Some(other: TileWireless) =>
@@ -68,7 +81,7 @@ object ItemWirelessKit extends SimpleItem("WirelessKit") with ItemLocationStore 
                   other.getNode.setPlayerID(pid)
                   try {
                     if (tile.doLink(other)) {
-                      player.addChatMessage(L("ae2stuff.wireless.tool.connected", pos.x.toString, pos.y.toString, pos.z.toString).setColor(Color.GREEN))
+                      player.addChatMessage(L("ae2stuff.wireless.tool.connected", otherPos.x.toString, otherPos.y.toString, otherPos.z.toString).setColor(Color.GREEN))
                     } else {
                       player.addChatMessage(L("ae2stuff.wireless.tool.failed").setColor(Color.RED))
                     }

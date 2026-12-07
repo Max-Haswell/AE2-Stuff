@@ -9,19 +9,44 @@
 
 package net.bdew.ae2stuff.items.visualiser
 
+import cpw.mods.fml.common.FMLCommonHandler
+import cpw.mods.fml.common.eventhandler.SubscribeEvent
+import cpw.mods.fml.common.network.FMLNetworkEvent.{ClientConnectedToServerEvent, ClientDisconnectionFromServerEvent}
 import net.bdew.ae2stuff.misc.{OverlayRenderHandler, WorldOverlayRenderer}
 import net.bdew.ae2stuff.network.{MsgVisualisationData, NetHandler}
 import net.bdew.lib.Client
+import net.bdew.lib.block.BlockRef
 import org.lwjgl.opengl.GL11
 
 object VisualiserOverlayRender extends WorldOverlayRenderer {
+  val SIZE = 0.2D
+
   var currentLinks = new VisualisationData()
-  var dense, normal = Seq.empty[VLink]
+  var dense = Seq.empty[VLink]
+  var normal = Seq.empty[VLink]
 
-  private var staticList = -1
+  var staticList = -1
   var needListRefresh = true
+  private var lastMode: VisualisationModes.Value = null
+  private var lastBound: Option[(BlockRef, Int)] = None
 
-  final val SIZE = 0.2D
+  def init(): Unit = {
+    FMLCommonHandler.instance().bus().register(this)
+  }
+
+  def clearCache(): Unit = {
+    currentLinks = new VisualisationData()
+    dense = Seq.empty
+    normal = Seq.empty
+    lastBound = None
+    needListRefresh = true
+  }
+
+  @SubscribeEvent
+  def onClientConnected(ev: ClientConnectedToServerEvent): Unit = clearCache()
+
+  @SubscribeEvent
+  def onClientDisconnected(ev: ClientDisconnectionFromServerEvent): Unit = clearCache()
 
   NetHandler.regClientHandler {
     case MsgVisualisationData(data) if data != null =>
@@ -29,49 +54,48 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
       val (dense1, normal1) = currentLinks.links.partition(_.flags.contains(VLinkFlags.DENSE))
       dense = dense1
       normal = normal1
+      if (Client.player != null) {
+        val held = Client.player.inventory.getCurrentItem
+        if (held != null && held.getItem == ItemVisualiser && ItemVisualiser.hasLocation(held)) {
+          lastBound = Some((ItemVisualiser.getLocation(held), ItemVisualiser.getDimension(held)))
+        }
+      }
       needListRefresh = true
   }
 
-  def setColor(rgb: (Double, Double, Double), mul: Double): Unit = {
-    GL11.glColor3d(rgb._1 * mul, rgb._2 * mul, rgb._3 * mul)
-  }
-
-  def renderNodes(): Unit = {
+  def renderNodes() = {
     GL11.glBegin(GL11.GL_QUADS)
 
     for (node <- currentLinks.nodes) {
-      val color =
-        if (node.flags.contains(VNodeFlags.MISSING))
-          (1D, 0D, 0D)
-        else if (node.flags.contains(VNodeFlags.DENSE))
-          (1D, 1D, 0D)
-        else
-          (0D, 0D, 1D)
+      if (node.flags.contains(VNodeFlags.MISSING)) {
+        GL11.glColor3f(1, 0, 0)
+      } else if (node.flags.contains(VNodeFlags.DENSE)) {
+        GL11.glColor3f(1, 1, 0)
+      } else {
+        GL11.glColor3f(0, 0, 1)
+      }
 
-      setColor(color, 1D) // +Y
+      // Y
+      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
       GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-
-      setColor(color, 0.5D) // -Y
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
 
-
-      setColor(color, 0.8D) // +/- Z
+      // Z
+      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
       GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
+      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
 
-      setColor(color, 0.6D) // +/- X
+      // X
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
       GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
@@ -109,9 +133,17 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
   val renderLinksModes = Set(VisualisationModes.CHANNELS, VisualisationModes.FULL, VisualisationModes.NONUM, VisualisationModes.P2P)
 
   override def doRender(partialTicks: Float): Unit = {
-    if (Client.player != null) {
+    if (Client.player != null && Client.world != null) {
       val stack = Client.player.inventory.getCurrentItem
-      if (stack != null && stack.getItem == ItemVisualiser) {
+      if (stack != null && stack.getItem == ItemVisualiser && ItemVisualiser.hasLocation(stack)) {
+        val dim = ItemVisualiser.getDimension(stack)
+        if (dim != Client.world.provider.dimensionId) return
+
+        val boundKey = Some((ItemVisualiser.getLocation(stack), dim))
+        if (lastBound.isDefined && lastBound != boundKey) {
+          clearCache()
+          lastBound = boundKey
+        }
 
         val mode = ItemVisualiser.getMode(stack)
 
@@ -126,8 +158,9 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
           needListRefresh = true
         }
 
-        if (needListRefresh) {
+        if (needListRefresh || lastMode != mode) {
           needListRefresh = false
+          lastMode = mode
           GL11.glNewList(staticList, GL11.GL_COMPILE)
 
           if (renderNodesModes.contains(mode))
@@ -145,7 +178,6 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
         }
 
         GL11.glCallList(staticList)
-
 
         // Labels are rendered every frame because they need to face the camera
 

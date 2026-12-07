@@ -14,6 +14,7 @@ import net.bdew.ae2stuff.AE2Stuff
 import net.bdew.ae2stuff.misc.{BlockWrenchable, MachineMaterial}
 import net.bdew.lib.Misc
 import net.bdew.lib.block.{BlockKeepData, HasTE, SimpleBlock}
+import net.bdew.lib.helpers.ChatHelper._
 import net.minecraft.client.renderer.texture.IIconRegister
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
@@ -35,6 +36,15 @@ object BlockGrower extends SimpleBlock("Grower", MachineMaterial) with HasTE[Til
     else
       iconOff
 
+  override def getSavedBlock(world: World, x: Int, y: Int, z: Int, metadata: Int): ItemStack = {
+    val stack = new ItemStack(getItemDropped(metadata, world.rand, 0), 1, damageDropped(metadata))
+    Misc.asInstanceOpt(world.getTileEntity(x, y, z), TEClass).foreach(_.saveToItem(stack))
+    stack
+  }
+
+  override def restoreTileEntity(world: World, x: Int, y: Int, z: Int, is: ItemStack, player: EntityPlayer): Unit =
+    Misc.asInstanceOpt(world.getTileEntity(x, y, z), TEClass).foreach(_.loadFromItem(is))
+
   @SideOnly(Side.CLIENT)
   override def registerBlockIcons(reg: IIconRegister) {
     iconOn = reg.registerIcon(Misc.iconName(modId, name, "main_on"))
@@ -42,13 +52,17 @@ object BlockGrower extends SimpleBlock("Grower", MachineMaterial) with HasTE[Til
   }
 
   override def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean = {
-    player.openGui(AE2Stuff, MachineGrower.guiId, world, x, y, z)
+    if (canPlayerModifyBlock(world, x, y, z, player)) {
+      player.openGui(AE2Stuff, MachineGrower.guiId, world, x, y, z)
+    } else {
+      player.addChatMessage(L("ae2stuff.wireless.tool.security.player").setColor(Color.RED))
+    }
     true
   }
 
   override def onBlockPlacedBy(world: World, x: Int, y: Int, z: Int, player: EntityLivingBase, stack: ItemStack) {
     super.onBlockPlacedBy(world, x, y, z, player, stack)
     if (player.isInstanceOf[EntityPlayer])
-      Misc.asInstanceOpt(world.getTileEntity(x, y, z), classOf[TileGrower]).foreach(_.placingPlayer = player.asInstanceOf[EntityPlayer])
+      Misc.asInstanceOpt(world.getTileEntity(x, y, z), TEClass).foreach(_.placingPlayer = player.asInstanceOf[EntityPlayer])
   }
 }

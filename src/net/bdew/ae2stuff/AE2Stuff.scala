@@ -15,7 +15,7 @@ import cpw.mods.fml.common.Mod
 import cpw.mods.fml.common.Mod.EventHandler
 import cpw.mods.fml.common.event._
 import cpw.mods.fml.common.network.NetworkRegistry
-import cpw.mods.fml.relauncher.Side
+import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.ae2stuff.compat.WrenchRegistry
 import net.bdew.ae2stuff.items.visualiser.{VisualiserOverlayRender, VisualiserPlayerTracker}
 import net.bdew.ae2stuff.machines.wireless.WirelessOverlayRender
@@ -23,6 +23,8 @@ import net.bdew.ae2stuff.misc.{Icons, MouseEventHandler, OverlayRenderHandler}
 import net.bdew.ae2stuff.network.NetHandler
 import net.bdew.lib.Event
 import net.bdew.lib.gui.GuiHandler
+import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.world.World
 import org.apache.logging.log4j.Logger
 
 @Mod(modid = AE2Stuff.modId, version = "AE2STUFF_VER", name = "AE2 Stuff", dependencies = "required-after:appliedenergistics2;required-after:bdlib@[BDLIB_VER,)", modLanguage = "scala")
@@ -35,7 +37,25 @@ object AE2Stuff {
 
   var configDir: File = null
 
-  val guiHandler = new GuiHandler
+  val guiHandler = new GuiHandler {
+    override def getServerGuiElement(ID: Int, player: EntityPlayer, world: World, x: Int, y: Int, z: Int): AnyRef =
+      try {
+        GUIs.get(ID).map(_.getContainer(world.getTileEntity(x, y, z), player)).orNull
+      } catch {
+        case e: ClassCastException =>
+          logWarnException("TileEntity mismatch while opening server GUI %d at (%d,%d,%d)", e, ID, x, y, z)
+          null
+      }
+
+    override def getClientGuiElement(ID: Int, player: EntityPlayer, world: World, x: Int, y: Int, z: Int): AnyRef =
+      try {
+        GUIs.get(ID).map(_.getGui(world.getTileEntity(x, y, z), player)).orNull
+      } catch {
+        case e: ClassCastException =>
+          logWarnException("TileEntity mismatch while opening client GUI %d at (%d,%d,%d)", e, ID, x, y, z)
+          null
+      }
+  }
 
   def logDebug(msg: String, args: Any*) = log.debug(msg.format(args: _*))
   def logInfo(msg: String, args: Any*) = log.info(msg.format(args: _*))
@@ -53,15 +73,21 @@ object AE2Stuff {
     Items.load()
   }
 
+  @SideOnly(Side.CLIENT)
+  private def initClient(): Unit = {
+    Icons.init()
+    OverlayRenderHandler.register(WirelessOverlayRender)
+    OverlayRenderHandler.register(VisualiserOverlayRender)
+    VisualiserOverlayRender.init()
+    MouseEventHandler.init()
+  }
+
   @EventHandler
   def init(event: FMLInitializationEvent) {
     NetworkRegistry.INSTANCE.registerGuiHandler(this, guiHandler)
     NetHandler.init()
     if (event.getSide == Side.CLIENT) {
-      Icons.init()
-      OverlayRenderHandler.register(WirelessOverlayRender)
-      OverlayRenderHandler.register(VisualiserOverlayRender)
-      MouseEventHandler.init()
+      initClient()
     }
     VisualiserPlayerTracker.init()
     WrenchRegistry.init()

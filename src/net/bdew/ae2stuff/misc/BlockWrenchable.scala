@@ -2,10 +2,14 @@ package net.bdew.ae2stuff.misc
 
 import java.util
 
+import appeng.api.config.SecurityPermissions
 import cofh.api.block.IDismantleable
 import cpw.mods.fml.common.Optional
 import net.bdew.ae2stuff.compat.WrenchRegistry
+import net.bdew.ae2stuff.grid.{GridTile, Security}
+import net.bdew.lib.Misc
 import net.bdew.lib.block.BlockKeepData
+import net.bdew.lib.helpers.ChatHelper._
 import net.bdew.lib.items.ItemUtils
 import net.bdew.lib.tile.inventory.BreakableInventoryTile
 import net.minecraft.block.Block
@@ -15,7 +19,18 @@ import net.minecraft.world.World
 
 @Optional.Interface(modid = "CoFHAPI|block", iface = "cofh.api.block.IDismantleable")
 trait BlockWrenchable extends Block with IDismantleable {
+  def canPlayerModifyBlock(world: World, x: Int, y: Int, z: Int, player: EntityPlayer): Boolean = {
+    if (player == null) return true
+    Misc.asInstanceOpt(world.getTileEntity(x, y, z), classOf[GridTile]).forall { te =>
+      val node = te.getNode
+      node == null || Security.playerHasPermission(node.getGrid, Security.getPlayerId(player), SecurityPermissions.BUILD)
+    }
+  }
+
   override def dismantleBlock(player: EntityPlayer, world: World, x: Int, y: Int, z: Int, returnDrops: Boolean): util.ArrayList[ItemStack] = {
+    val ret = new util.ArrayList[ItemStack]()
+    if (world.isRemote || !canPlayerModifyBlock(world, x, y, z, player)) return ret
+
     val item =
       if (this.isInstanceOf[BlockKeepData]) {
         this.asInstanceOf[BlockKeepData].getSavedBlock(world, x, y, z, world.getBlockMetadata(x, y, z))
@@ -30,8 +45,6 @@ trait BlockWrenchable extends Block with IDismantleable {
 
     world.setBlockToAir(x, y, z)
 
-    val ret = new util.ArrayList[ItemStack]()
-
     if (returnDrops)
       ret.add(item)
     else
@@ -40,7 +53,8 @@ trait BlockWrenchable extends Block with IDismantleable {
     ret
   }
 
-  override def canDismantle(player: EntityPlayer, world: World, x: Int, y: Int, z: Int): Boolean = true
+  override def canDismantle(player: EntityPlayer, world: World, x: Int, y: Int, z: Int): Boolean =
+    canPlayerModifyBlock(world, x, y, z, player)
 
   def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean
 
@@ -51,8 +65,14 @@ trait BlockWrenchable extends Block with IDismantleable {
         stack <- Option(player.inventory.getCurrentItem)
         wrench <- WrenchRegistry.findWrench(player, stack, x, y, z)
       } {
-        wrench.doWrench(player, stack, x, y, z)
-        if (!world.isRemote) world.func_147480_a(x, y, z, true) //destroyBlock
+        if (!world.isRemote) {
+          if (canPlayerModifyBlock(world, x, y, z, player)) {
+            wrench.doWrench(player, stack, x, y, z)
+            world.func_147480_a(x, y, z, true) // destroyBlock
+          } else {
+            player.addChatMessage(L("ae2stuff.wireless.tool.security.player").setColor(Color.RED))
+          }
+        }
         return true
       }
       false

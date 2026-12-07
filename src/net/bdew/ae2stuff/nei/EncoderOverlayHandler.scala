@@ -9,12 +9,16 @@
 
 package net.bdew.ae2stuff.nei
 
+import java.util
+
 import codechicken.nei.api.IOverlayHandler
 import codechicken.nei.recipe.IRecipeHandler
 import net.bdew.ae2stuff.network.{MsgSetRecipe3, NetHandler}
 import net.bdew.lib.nbt._
 import net.minecraft.client.gui.inventory.GuiContainer
+import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
+import net.minecraftforge.oredict.OreDictionary
 
 import scala.collection.JavaConversions._
 
@@ -29,7 +33,21 @@ object EncoderOverlayHandler extends IOverlayHandler {
       y = (pStack.rely - 6) / 18
       if x >= 0 && x < 3 && y >= 0 && y < 3
     } yield {
-      val list = pStack.items.toList.filter(s => s != null && s.getItem != null).take(64).map { stack =>
+      val expanded = pStack.items.toList.filter(s => s != null && s.getItem != null).flatMap { stack =>
+        if (stack.getItemDamage == OreDictionary.WILDCARD_VALUE && stack.getMaxDamage < stack.getItemDamage) {
+          val sub = new util.ArrayList[ItemStack]()
+          try {
+            stack.getItem.getSubItems(stack.getItem, null, sub)
+          } catch {
+            case _: Throwable =>
+          }
+          val validSub = sub.toList.filter(s => s != null && s.getItem != null)
+          if (validSub.nonEmpty) validSub :+ stack else List(stack)
+        } else {
+          List(stack)
+        }
+      }
+      val list = expanded.take(64).map { stack =>
         val copy = stack.copy()
         copy.stackSize = 1
         NBT.from(copy.writeToNBT _)

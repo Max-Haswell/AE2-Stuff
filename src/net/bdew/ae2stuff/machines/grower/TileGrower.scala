@@ -45,29 +45,54 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
     }
   }
 
+  private def isPlainRedstone(s: ItemStack): Boolean =
+    s != null && redstoneDust != null && s.getItem == redstoneDust && s.getItemDamage == 0
+
+  private def isPlainQuartz(s: ItemStack): Boolean =
+    s != null && netherQuartz != null && s.getItem == netherQuartz && s.getItemDamage == 0
+
+  private def canFitFluix(fluixOut: ItemStack, consumedSlots: Set[Int]): Boolean = {
+    val maxPerSlot = math.min(fluixOut.getMaxStackSize, getInventoryStackLimit)
+    var freeSpace = 0
+    var i = 0
+    while (i < inv.length && freeSpace < fluixOut.stackSize) {
+      val s = inv(i)
+      if (s == null || (consumedSlots.contains(i) && s.stackSize <= 1)) {
+        freeSpace += maxPerSlot
+      } else if (ItemUtils.isSameItem(fluixOut, s) && s.stackSize < maxPerSlot) {
+        freeSpace += (maxPerSlot - s.stackSize)
+      }
+      i += 1
+    }
+    freeSpace >= fluixOut.stackSize
+  }
+
   serverTick.listen(() => {
     val ticks = math.max(1, MachineGrower.cycleTicks)
     if (getWorldObj.getTotalWorldTime % ticks == 0 && isAwake) {
       var hadWork = false
-      val needPower = MachineGrower.cyclePower * (1 + upgrades.cards(Upgrades.SPEED))
+      var invChanged = false
+      val speedCards = upgrades.cards(Upgrades.SPEED)
+      val needPower = MachineGrower.cyclePower * (1 + speedCards)
       if (powerStored >= needPower) {
         for (slot <- 0 until getSizeInventory) {
           val stack = inv(slot)
           if (stack != null && stack.getItem.isInstanceOf[IGrowableCrystal]) {
             var ns = stack
-            for (_ <- 0 to upgrades.cards(Upgrades.SPEED) if ns != null && ns.getItem.isInstanceOf[IGrowableCrystal])
+            for (_ <- 0 to speedCards if ns != null && ns.getItem.isInstanceOf[IGrowableCrystal])
               ns = ns.getItem.asInstanceOf[IGrowableCrystal].triggerGrowth(ns)
-            setInventorySlotContents(slot, ns)
+            inv(slot) = ns
             hadWork = true
+            invChanged = true
           }
         }
         val fluixOut = fluixCrystal.maybeStack(2).orNull()
         if (fluixOut != null) {
           for {
             (_, certPos) <- inv.zipWithIndex.find(x => x._1 != null && chargedCertusQuartz.isSameAs(x._1))
-            redstonePos <- ItemUtils.findItemInInventory(this, redstoneDust)
-            netherPos <- ItemUtils.findItemInInventory(this, netherQuartz)
-            if inv.exists(s => s == null || (ItemUtils.isSameItem(fluixOut, s) && s.stackSize <= math.min(s.getMaxStackSize, getInventoryStackLimit) - 2))
+            (_, redstonePos) <- inv.zipWithIndex.find(x => isPlainRedstone(x._1))
+            (_, netherPos) <- inv.zipWithIndex.find(x => isPlainQuartz(x._1))
+            if canFitFluix(fluixOut, Set(certPos, redstonePos, netherPos))
           } {
             decrStackSize(certPos, 1)
             decrStackSize(netherPos, 1)
@@ -76,6 +101,9 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
             hadWork = true
           }
         }
+      }
+      if (invChanged) {
+        markDirty()
       }
       if (hadWork) {
         powerStored -= needPower
@@ -108,8 +136,8 @@ class TileGrower extends TileDataSlots with GridTile with SidedInventory with Pe
   override def isItemValidForSlot(slot: Int, stack: ItemStack) =
     stack != null && stack.getItem != null && (
       stack.getItem.isInstanceOf[IGrowableCrystal]
-        || stack.getItem == netherQuartz
-        || stack.getItem == redstoneDust
+        || isPlainQuartz(stack)
+        || isPlainRedstone(stack)
         || chargedCertusQuartz.isSameAs(stack)
       )
 

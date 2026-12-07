@@ -9,7 +9,8 @@
 
 package net.bdew.ae2stuff
 
-import java.io.{File, FileWriter}
+import java.io.{File, FileOutputStream, OutputStreamWriter}
+import java.nio.charset.StandardCharsets
 
 import appeng.api.definitions.IItemDefinition
 import appeng.api.util.{AEColor, AEColoredItemDefinition}
@@ -48,7 +49,7 @@ object TuningLoader {
     val parts = AE2Defs.parts
 
     def getOptionalStack(s: Optional[ItemStack], name: String): ItemStack = {
-      if (s.isPresent)
+      if (s != null && s.isPresent && s.get() != null)
         s.get()
       else
         error("Unable to resolve %s", name)
@@ -66,12 +67,19 @@ object TuningLoader {
 
     override def getConcreteStack(s: StackRef, cnt: Int) = s match {
       case StackMaterial(name) =>
-        getOptionalStack(AE2Defs.material(name).asInstanceOf[IItemDefinition].maybeStack(cnt), s.toString)
+        val defn = try AE2Defs.material(name) catch { case _: Throwable => error("Unknown AE2 material '%s' in %s", name, s.toString) }
+        if (!defn.isInstanceOf[IItemDefinition]) error("Invalid AE2 material '%s' in %s", name, s.toString)
+        getOptionalStack(defn.asInstanceOf[IItemDefinition].maybeStack(cnt), s.toString)
       case StackPart(name) =>
-        getOptionalStack(AE2Defs.part(name).asInstanceOf[IItemDefinition].maybeStack(cnt), s.toString)
+        val defn = try AE2Defs.part(name) catch { case _: Throwable => error("Unknown AE2 part '%s' in %s", name, s.toString) }
+        if (!defn.isInstanceOf[IItemDefinition]) error("Invalid AE2 part '%s' in %s", name, s.toString)
+        getOptionalStack(defn.asInstanceOf[IItemDefinition].maybeStack(cnt), s.toString)
       case StackPartColored(name, colorName) =>
-        val color = AEColor.valueOf(colorName)
-        AE2Defs.part(name).asInstanceOf[AEColoredItemDefinition].stack(color, cnt)
+        val color = try AEColor.valueOf(colorName) catch { case _: IllegalArgumentException => error("Unknown AE2 color '%s' in %s", colorName, s.toString) }
+        val defn = try AE2Defs.part(name) catch { case _: Throwable => error("Unknown AE2 colored part '%s' in %s", name, s.toString) }
+        if (!defn.isInstanceOf[AEColoredItemDefinition]) error("AE2 part '%s' is not colored in %s", name, s.toString)
+        val stack = defn.asInstanceOf[AEColoredItemDefinition].stack(color, cnt)
+        if (stack != null) stack else error("Unable to resolve %s", s.toString)
       case _ => super.getConcreteStack(s, cnt)
     }
   }
@@ -80,12 +88,16 @@ object TuningLoader {
 
   def loadConfigFiles() {
     if (!AE2Stuff.configDir.exists()) {
-      AE2Stuff.configDir.mkdir()
+      AE2Stuff.configDir.mkdirs()
       val nl = System.getProperty("line.separator")
-      val f = new FileWriter(new File(AE2Stuff.configDir, "readme.txt"))
-      f.write("Any .cfg files in this directory will be loaded after the internal configuration, in alphabetic order" + nl)
-      f.write("Files in 'overrides' directory with matching names can be used to override internal configuration" + nl)
-      f.close()
+      val readme = new File(AE2Stuff.configDir, "readme.txt")
+      val f = new OutputStreamWriter(new FileOutputStream(readme), StandardCharsets.UTF_8)
+      try {
+        f.write("Any .cfg files in this directory will be loaded after the internal configuration, in alphabetic order" + nl)
+        f.write("Files in 'overrides' directory with matching names can be used to override internal configuration" + nl)
+      } finally {
+        f.close()
+      }
     }
 
     RecipesHelper.loadConfigs(
@@ -96,4 +108,3 @@ object TuningLoader {
       loader = loader)
   }
 }
-

@@ -28,12 +28,16 @@ class ContainerEncoder(val te: TileEncoder, player: EntityPlayer) extends BaseCo
 
   bindPlayerInventory(player.inventory, 8, 84, 142)
 
+  if (te.getWorldObj != null && !te.getWorldObj.isRemote) {
+    updateRecipe()
+  }
+
   def updateRecipe() {
     val c = new InventoryCrafting(this, 3, 3)
     for (i <- 0 until 9)
       c.setInventorySlotContents(i, te.getStackInSlot(te.slots.recipe(i)))
     val r = CraftingManager.getInstance.findMatchingRecipe(c, te.getWorldObj)
-    te.setInventorySlotContents(te.slots.result, r)
+    te.setInventorySlotContents(te.slots.result, if (r != null) r.copy() else null)
   }
 
   override def slotClick(slotNum: Int, button: Int, modifiers: Int, player: EntityPlayer): ItemStack = {
@@ -102,11 +106,12 @@ class ContainerEncoder(val te: TileEncoder, player: EntityPlayer) extends BaseCo
   override def detectAndSendChanges() {
     super.detectAndSendChanges()
     if (te.getWorldObj != null && !te.getWorldObj.isRemote) {
-      if (te.getNode == null || !te.getNode.isActive) {
+      if (te.getNode == null || !te.getNode.isActive || !BlockEncoder.canPlayerModifyBlock(te.getWorldObj, te.xCoord, te.yCoord, te.zCoord, player)) {
         player.closeScreen()
       }
     }
   }
 
-  override def canInteractWith(player: EntityPlayer) = te.isUseableByPlayer(player)
+  override def canInteractWith(player: EntityPlayer) =
+    te.isUseableByPlayer(player) && BlockEncoder.canPlayerModifyBlock(te.getWorldObj, te.xCoord, te.yCoord, te.zCoord, player)
 }
