@@ -30,7 +30,6 @@ ae2stuff.wireless.tool.connected=%s,%s,%s-hez/-höz csatlakozik
 ae2stuff.wireless.tool.failed=Kapcsolat sikertelen
 ae2stuff.wireless.tool.dimension=Mind két csatlakozónak ugyan abban a dimenzióban kell lennie
 ae2stuff.wireless.tool.noexist=A csatlakoztatott Csatlakozó nem létezik
-ae2stuff.wireless.tool.security.network=Biztonsági áthágás - hálózatok nem kapcsolódhatnak
 ae2stuff.wireless.tool.security.player=Biztonsági áthágás - nem módosíthatod a hálózatot
 
 ae2stuff.visualiser.bound=Következő hálózat vizualizálása: %s,%s,%s

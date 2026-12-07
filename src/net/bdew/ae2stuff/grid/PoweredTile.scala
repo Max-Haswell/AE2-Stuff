@@ -33,8 +33,8 @@ trait PoweredTile extends TileDataSlots with GridTile with SleepableTile with IA
         val grid = node.getGrid
         if (grid != null) {
           val net = grid.getCache[IEnergyGrid](classOf[IEnergyGrid])
-          if (net != null && net.getMaxStoredPower > 0D && net.getStoredPower / net.getMaxStoredPower > 0.2D) {
-            val drawn = net.extractAEPower(Misc.min(powerCapacity - powerStored, net.getMaxStoredPower * 0.1D), Actionable.MODULATE, PowerMultiplier.CONFIG)
+          if (net != null) {
+            val drawn = net.extractAEPower(math.max(0D, powerCapacity - powerStored), Actionable.MODULATE, PowerMultiplier.CONFIG)
             if (drawn > 0D) {
               powerStored += drawn
               wakeup()

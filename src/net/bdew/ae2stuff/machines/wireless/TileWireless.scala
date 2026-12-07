@@ -75,28 +75,32 @@ class TileWireless extends TileDataSlots with GridTile with VariableIdlePower {
 
   def setupConnection(): Boolean = {
     getLink foreach { that =>
-      if (that.link.contains(myPos) && this.getNode != null && that.getNode != null) {
-        if (this.connection != null) {
-          this.connection.destroy()
-          this.connection = null
+      if (that != this && that.link.contains(myPos)) {
+        this.ensureInitialized()
+        that.ensureInitialized()
+        if (this.getNode != null && that.getNode != null) {
+          if (this.connection != null) {
+            this.connection.destroy()
+            this.connection = null
+          }
+          if (that.connection != null && that.connection != this.connection) {
+            that.connection.destroy()
+            that.connection = null
+          }
+          connection = AEApi.instance().createGridConnection(this.getNode, that.getNode)
+          that.connection = connection
+          val dx = this.xCoord - that.xCoord
+          val dy = this.yCoord - that.yCoord
+          val dz = this.zCoord - that.zCoord
+          val distSq = dx.toDouble * dx + dy.toDouble * dy + dz.toDouble * dz
+          val totalPower = cfg.powerBase + cfg.powerDistanceMultiplier * distSq
+          val halfPower = totalPower / 2D
+          this.setIdlePowerUse(halfPower)
+          that.setIdlePowerUse(halfPower)
+          setActiveMetadata(this, active = true)
+          setActiveMetadata(that, active = true)
+          return true
         }
-        if (that.connection != null && that.connection != this.connection) {
-          that.connection.destroy()
-          that.connection = null
-        }
-        connection = AEApi.instance().createGridConnection(this.getNode, that.getNode)
-        that.connection = connection
-        val dx = this.xCoord - that.xCoord
-        val dy = this.yCoord - that.yCoord
-        val dz = this.zCoord - that.zCoord
-        val distSq = dx.toDouble * dx + dy.toDouble * dy + dz.toDouble * dz
-        val totalPower = cfg.powerBase + cfg.powerDistanceMultiplier * distSq
-        val halfPower = totalPower / 2D
-        this.setIdlePowerUse(halfPower)
-        that.setIdlePowerUse(halfPower)
-        setActiveMetadata(this, active = true)
-        setActiveMetadata(that, active = true)
-        return true
       }
     }
     false

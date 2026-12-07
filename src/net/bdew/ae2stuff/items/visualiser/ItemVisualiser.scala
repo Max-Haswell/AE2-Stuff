@@ -32,6 +32,14 @@ import net.minecraftforge.common.util.ForgeDirection
 object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
   setMaxStackSize(1)
 
+  val modes: List[VisualisationModes.Value] = List(
+    VisualisationModes.FULL,
+    VisualisationModes.NODES,
+    VisualisationModes.CHANNELS,
+    VisualisationModes.NONUM,
+    VisualisationModes.P2P
+  )
+
   private def findGridNode(host: IGridHost, preferredSide: ForgeDirection = ForgeDirection.UNKNOWN): Option[IGridNode] =
     (Seq(preferredSide, ForgeDirection.UNKNOWN) ++ ForgeDirection.VALID_DIRECTIONS)
       .distinct
@@ -81,7 +89,7 @@ object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
 
   NetHandler.regServerHandler {
     case (MsgVisualisationMode(mode), player) =>
-      if (mode != null && VisualisationModes.modes.contains(mode) &&
+      if (mode != null && modes.contains(mode) &&
         player.inventory.getCurrentItem != null && player.inventory.getCurrentItem.getItem == this) {
         setMode(player.inventory.getCurrentItem, mode)
 

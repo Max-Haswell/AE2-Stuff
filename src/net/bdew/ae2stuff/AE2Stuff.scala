@@ -106,4 +106,9 @@ object AE2Stuff {
   def onServerStarting(event: FMLServerStartingEvent): Unit = {
     VisualiserPlayerTracker.clear()
   }
+
+  @EventHandler
+  def onServerStopped(event: FMLServerStoppedEvent): Unit = {
+    VisualiserPlayerTracker.clear()
+  }
 }

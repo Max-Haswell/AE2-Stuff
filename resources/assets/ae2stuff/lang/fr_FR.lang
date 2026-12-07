@@ -30,7 +30,6 @@ ae2stuff.wireless.tool.connected=Connecté à %s,%s,%s
 ae2stuff.wireless.tool.failed=Echec de connection
 ae2stuff.wireless.tool.dimension=Les deux connecteur doivent être dans la même dimension
 ae2stuff.wireless.tool.noexist=le connecteur lié n'existe pas
-ae2stuff.wireless.tool.security.network=Violation de sécurité - les réseaux ne peuvent pas se connecter
 ae2stuff.wireless.tool.security.player=Violation de sécurité - vous n'êtes pas autorisé à modifier ce réseau
 
 ae2stuff.visualiser.bound=Visualisation du réseau à %s,%s,%s

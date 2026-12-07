@@ -16,6 +16,7 @@ import net.bdew.ae2stuff.misc.{OverlayRenderHandler, WorldOverlayRenderer}
 import net.bdew.ae2stuff.network.{MsgVisualisationData, NetHandler}
 import net.bdew.lib.Client
 import net.bdew.lib.block.BlockRef
+import net.minecraft.client.renderer.Tessellator
 import org.lwjgl.opengl.GL11
 
 object VisualiserOverlayRender extends WorldOverlayRenderer {
@@ -63,70 +64,78 @@ object VisualiserOverlayRender extends WorldOverlayRenderer {
       needListRefresh = true
   }
 
-  def renderNodes() = {
-    GL11.glBegin(GL11.GL_QUADS)
+  def renderNodes(): Unit = {
+    val tess = Tessellator.instance
+    tess.startDrawing(GL11.GL_QUADS)
 
     for (node <- currentLinks.nodes) {
-      if (node.flags.contains(VNodeFlags.MISSING)) {
-        GL11.glColor3f(1, 0, 0)
-      } else if (node.flags.contains(VNodeFlags.DENSE)) {
-        GL11.glColor3f(1, 1, 0)
-      } else {
-        GL11.glColor3f(0, 0, 1)
-      }
+      val (r, g, b) =
+        if (node.flags.contains(VNodeFlags.MISSING))
+          (255, 0, 0)
+        else if (node.flags.contains(VNodeFlags.DENSE))
+          (255, 255, 0)
+        else
+          (0, 0, 255)
 
-      // Y
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
+      // +Y
+      tess.setColorRGBA(r, g, b, 255)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
 
-      // Z
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
+      // -Y
+      tess.setColorRGBA(r / 2, g / 2, b / 2, 255)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
 
-      // X
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
-      GL11.glVertex3d(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      // +/- Z
+      tess.setColorRGBA(r * 8 / 10, g * 8 / 10, b * 8 / 10, 255)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
+
+      // +/- X
+      tess.setColorRGBA(r * 6 / 10, g * 6 / 10, b * 6 / 10, 255)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D + SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D + SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D + SIZE, node.z + 0.5D - SIZE)
+      tess.addVertex(node.x + 0.5D - SIZE, node.y + 0.5D - SIZE, node.z + 0.5D - SIZE)
     }
 
-    GL11.glEnd()
+    tess.draw()
   }
 
   def renderLinks(links: Seq[VLink], width: Float, onlyP2P: Boolean): Unit = {
     GL11.glLineWidth(width)
-    GL11.glBegin(GL11.GL_LINES)
+    val tess = Tessellator.instance
+    tess.startDrawing(GL11.GL_LINES)
 
     for (link <- links if (!onlyP2P) || link.flags.contains(VLinkFlags.COMPRESSED)) {
       if (link.flags.contains(VLinkFlags.COMPRESSED)) {
-        GL11.glColor3f(1, 0, 1)
+        tess.setColorRGBA(255, 0, 255, 255)
       } else if (link.flags.contains(VLinkFlags.DENSE)) {
-        GL11.glColor3f(1, 1, 0)
+        tess.setColorRGBA(255, 255, 0, 255)
       } else {
-        GL11.glColor3f(0, 0, 1)
+        tess.setColorRGBA(0, 0, 255, 255)
       }
 
-      GL11.glVertex3d(link.node1.x + 0.5D, link.node1.y + 0.5D, link.node1.z + 0.5D)
-      GL11.glVertex3d(link.node2.x + 0.5D, link.node2.y + 0.5D, link.node2.z + 0.5D)
+      tess.addVertex(link.node1.x + 0.5D, link.node1.y + 0.5D, link.node1.z + 0.5D)
+      tess.addVertex(link.node2.x + 0.5D, link.node2.y + 0.5D, link.node2.z + 0.5D)
     }
 
-    GL11.glEnd()
+    tess.draw()
   }
 
   val renderNodesModes = Set(VisualisationModes.NODES, VisualisationModes.FULL, VisualisationModes.NONUM)

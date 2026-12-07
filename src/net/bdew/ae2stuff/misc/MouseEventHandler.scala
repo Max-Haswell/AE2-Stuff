@@ -32,9 +32,9 @@ object MouseEventHandler {
     if (stack.getItem == ItemVisualiser) {
       val newMode =
         if (ev.dwheel.signum > 0)
-          Misc.nextInSeq(VisualisationModes.modes, ItemVisualiser.getMode(stack))
+          Misc.nextInSeq(ItemVisualiser.modes, ItemVisualiser.getMode(stack))
         else
-          Misc.prevInSeq(VisualisationModes.modes, ItemVisualiser.getMode(stack))
+          Misc.prevInSeq(ItemVisualiser.modes, ItemVisualiser.getMode(stack))
       ItemVisualiser.setMode(stack, newMode)
       VisualiserOverlayRender.needListRefresh = true
       NetHandler.sendToServer(MsgVisualisationMode(newMode))
