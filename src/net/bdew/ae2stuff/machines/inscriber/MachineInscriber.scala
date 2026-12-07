@@ -23,10 +23,10 @@ object MachineInscriber extends Machine("Inscriber", BlockInscriber) with GuiPro
   override def guiId = 3
   override type TEClass = TileInscriber
 
-  lazy val idlePowerDraw = tuning.getDouble("IdlePower")
-  lazy val cyclePower = tuning.getDouble("CyclePower")
-  lazy val powerCapacity = tuning.getDouble("PowerCapacity")
-  lazy val cycleTicks = tuning.getInt("CycleTicks")
+  lazy val idlePowerDraw = math.max(0D, tuning.getDouble("IdlePower"))
+  lazy val cyclePower = math.max(0D, tuning.getDouble("CyclePower"))
+  lazy val powerCapacity = math.max(0D, tuning.getDouble("PowerCapacity"))
+  lazy val cycleTicks = math.max(1, tuning.getInt("CycleTicks"))
 
   AE2Stuff.onPostInit.listen { ev =>
     // Can't do this too early, causes error

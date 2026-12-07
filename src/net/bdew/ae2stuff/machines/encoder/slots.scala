@@ -20,17 +20,28 @@ class SlotFakeCrafting(inv: IInventory, slot: Int, x: Int, y: Int, onChanged: ()
   override def isItemValid(s: ItemStack) = false
 
   override def onClick(button: Int, mods: Int, player: EntityPlayer) = {
-    val newStack = if (player.inventory.getItemStack != null) {
-      val stackCopy = player.inventory.getItemStack.copy()
-      stackCopy.stackSize = 1
-      stackCopy
-    } else {
-      null
+    val sourceOpt: Option[ItemStack] = mods match {
+      case 0 | 1 | 5 =>
+        Some(player.inventory.getItemStack)
+      case 2 if button >= 0 && button < 9 =>
+        Some(player.inventory.getStackInSlot(button))
+      case _ =>
+        None
     }
 
-    if (!ItemStack.areItemStacksEqual(newStack, inventory.getStackInSlot(slot))) {
-      inventory.setInventorySlotContents(slot, newStack)
-      onChanged()
+    sourceOpt.foreach { src =>
+      val newStack = if (src != null) {
+        val stackCopy = src.copy()
+        stackCopy.stackSize = 1
+        stackCopy
+      } else {
+        null
+      }
+
+      if (!ItemStack.areItemStacksEqual(newStack, inventory.getStackInSlot(slot))) {
+        inventory.setInventorySlotContents(slot, newStack)
+        onChanged()
+      }
     }
 
     player.inventory.getItemStack

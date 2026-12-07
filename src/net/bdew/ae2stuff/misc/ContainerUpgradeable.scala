@@ -28,6 +28,22 @@ trait ContainerUpgradeable extends BaseContainer {
     netToolSlot = UpgradeableHelper.findNetworktoolStack(player)
     netToolObj = netToolSlot flatMap (x => UpgradeableHelper.getNetworkToolObj(player.inventory.getStackInSlot(x), te))
 
+    // Блокируем сам слот открытого Network Tool на уровне Slot, чтобы моды сортировки
+    // (InventoryBogoSorter / InventoryTweaks) не могли переместить открытый инструмент.
+    for (ntIdx <- netToolSlot) {
+      for (idx <- 0 until inventorySlots.size()) {
+        val existing = getSlot(idx)
+        if (existing != null && existing.isSlotInInventory(player.inventory, ntIdx)) {
+          val locked = new Slot(existing.inventory, existing.getSlotIndex, existing.xDisplayPosition, existing.yDisplayPosition) {
+            override def canTakeStack(p: EntityPlayer): Boolean = false
+            override def isItemValid(s: ItemStack): Boolean = false
+          }
+          locked.slotNumber = existing.slotNumber
+          inventorySlots.asInstanceOf[java.util.List[Slot]].set(idx, locked)
+        }
+      }
+    }
+
     netToolObj foreach { nt =>
       for (i <- 0 until 3; j <- 0 until 3) {
         astc(new SlotValidating(nt, i + j * 3, baseX + i * 18, baseY + j * 18))
@@ -36,6 +52,11 @@ trait ContainerUpgradeable extends BaseContainer {
   }
 
   def hasToolbox = netToolObj.isDefined
+
+  override def func_94530_a(stack: ItemStack, slot: Slot): Boolean = {
+    if (slot != null && netToolSlot.exists(slot.isSlotInInventory(slot.inventory, _))) return false
+    super.func_94530_a(stack, slot)
+  }
 
   override def transferStackInSlot(player: EntityPlayer, slot: Int): ItemStack = {
     if (slot < 0 || slot >= inventorySlots.size()) return null

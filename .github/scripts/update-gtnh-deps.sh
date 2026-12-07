@@ -37,7 +37,7 @@ fetch_latest_gtnh() {
   # вместо rv3-beta-1107-GTNH), тогда как sort -V по всем <version> всегда находит истинный максимум.
   ver="$(printf '%s\n' "$xml" \
     | sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' \
-    | grep -v -E '(-pre|-snapshot)$' \
+    | grep -viE '(-pre|-snapshot)' \
     | sort -V \
     | tail -n 1)"
   [ -n "$ver" ] && printf '%s' "$ver"

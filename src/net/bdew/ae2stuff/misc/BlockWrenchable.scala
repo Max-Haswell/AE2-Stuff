@@ -56,6 +56,8 @@ trait BlockWrenchable extends Block with IDismantleable {
   override def canDismantle(player: EntityPlayer, world: World, x: Int, y: Int, z: Int): Boolean =
     canPlayerModifyBlock(world, x, y, z, player)
 
+  def hasBlockGui: Boolean = true
+
   def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean
 
   final override def onBlockActivated(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean = {
@@ -80,7 +82,7 @@ trait BlockWrenchable extends Block with IDismantleable {
       if (!world.isRemote)
         onBlockActivatedReal(world, x, y, z, player, side, xOffs, yOffs, zOffs)
       else
-        true
+        hasBlockGui
     }
   }
 }

@@ -21,10 +21,10 @@ object MachineGrower extends Machine("Grower", BlockGrower) with GuiProvider wit
   override def guiId = 2
   override type TEClass = TileGrower
 
-  lazy val idlePowerDraw = tuning.getDouble("IdlePower")
-  lazy val cyclePower = tuning.getDouble("CyclePower")
-  lazy val cycleTicks = tuning.getInt("CycleTicks")
-  lazy val powerCapacity = tuning.getDouble("PowerCapacity")
+  lazy val idlePowerDraw = math.max(0D, tuning.getDouble("IdlePower"))
+  lazy val cyclePower = math.max(0D, tuning.getDouble("CyclePower"))
+  lazy val cycleTicks = math.max(1, tuning.getInt("CycleTicks"))
+  lazy val powerCapacity = math.max(0D, tuning.getDouble("PowerCapacity"))
 
   AE2Stuff.onPostInit.listen { ev =>
     // Can't do this too early, causes error

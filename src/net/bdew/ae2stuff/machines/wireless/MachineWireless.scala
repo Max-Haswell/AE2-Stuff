@@ -12,6 +12,6 @@ package net.bdew.ae2stuff.machines.wireless
 import net.bdew.lib.machine.Machine
 
 object MachineWireless extends Machine("Wireless", BlockWireless) {
-  lazy val powerBase = tuning.getDouble("PowerBase")
-  lazy val powerDistanceMultiplier = tuning.getDouble("PowerDistanceMultiplier")
+  lazy val powerBase = math.max(0D, tuning.getDouble("PowerBase"))
+  lazy val powerDistanceMultiplier = math.max(0D, tuning.getDouble("PowerDistanceMultiplier"))
 }

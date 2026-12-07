@@ -52,7 +52,7 @@ if (!project.hasProperty('skipDepUpdate')) {
                 def m = (xml =~ /<version>([^<]+)<\/version>/)
                 while (m.find()) {
                     def v = m.group(1).trim()
-                    if (!v.endsWith("-pre") && !v.endsWith("-snapshot")) {
+                    if (!(v =~ /(?i)(-pre|-snapshot)/)) {
                         versions << v
                     }
                 }

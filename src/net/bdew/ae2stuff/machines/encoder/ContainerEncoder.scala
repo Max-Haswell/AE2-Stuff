@@ -12,7 +12,7 @@ package net.bdew.ae2stuff.machines.encoder
 import net.bdew.ae2stuff.AE2Defs
 import net.bdew.lib.gui.{BaseContainer, SlotValidating}
 import net.minecraft.entity.player.EntityPlayer
-import net.minecraft.inventory.InventoryCrafting
+import net.minecraft.inventory.{InventoryCrafting, Slot}
 import net.minecraft.item.ItemStack
 import net.minecraft.item.crafting.CraftingManager
 
@@ -76,6 +76,9 @@ class ContainerEncoder(val te: TileEncoder, player: EntityPlayer) extends BaseCo
     detectAndSendChanges()
     r
   }
+
+  override def func_94530_a(stack: ItemStack, slot: Slot): Boolean =
+    slot != null && (slot.inventory != te || slot == patternSlot) && super.func_94530_a(stack, slot)
 
   override def transferStackInSlot(player: EntityPlayer, slot: Int): ItemStack = {
     if (slot < 0 || slot >= inventorySlots.size()) return null

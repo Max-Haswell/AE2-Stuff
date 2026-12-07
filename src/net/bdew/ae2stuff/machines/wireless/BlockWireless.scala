@@ -40,6 +40,8 @@ object BlockWireless extends SimpleBlock("Wireless", MachineMaterial) with HasTE
   private def getTEOption(world: World, x: Int, y: Int, z: Int): Option[TileWireless] =
     Misc.asInstanceOpt(world.getTileEntity(x, y, z), classOf[TileWireless])
 
+  override def hasBlockGui: Boolean = false
+
   override def onBlockActivatedReal(world: World, x: Int, y: Int, z: Int, player: EntityPlayer, side: Int, xOffs: Float, yOffs: Float, zOffs: Float): Boolean = false
 
   var icon_on_side: IIcon = null
