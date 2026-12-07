@@ -132,15 +132,20 @@ repositories {
 
 // Обновляем компилятор Scala 2.11 до 2.11.12 (полностью бинарно совместим с 2.11.1 в Forge 1.7.10),
 // чтобы поддерживать Java 8 bytecode (-target:jvm-1.8) и default-методы интерфейсов GTNH (-Xexperimental).
-configurations.all {
-    resolutionStrategy {
-        force 'org.scala-lang:scala-library:2.11.12'
-        force 'org.scala-lang:scala-compiler:2.11.12'
-        force 'org.scala-lang:scala-reflect:2.11.12'
+// Конфигурацию zinc не трогаем, так как сам Zinc в Gradle 5.6 собран под Scala 2.10.
+configurations.all { cfg ->
+    if (!cfg.name.toLowerCase().contains('zinc')) {
+        cfg.resolutionStrategy {
+            force 'org.scala-lang:scala-library:2.11.12'
+            force 'org.scala-lang:scala-compiler:2.11.12'
+            force 'org.scala-lang:scala-reflect:2.11.12'
+        }
     }
 }
 
 dependencies {
+    compile 'org.scala-lang:scala-library:2.11.12'
+
     // Ядро bdlib и Applied Energistics 2 rv3 из GTNH
     compile("com.github.GTNewHorizons:bdlib:${config.bdlib.version}:dev") {
         transitive = false
