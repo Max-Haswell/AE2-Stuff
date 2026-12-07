@@ -48,36 +48,18 @@ if (!project.hasProperty('skipDepUpdate')) {
                 conn.readTimeout = 15000
                 conn.setRequestProperty("User-Agent", "AE2-Stuff-Gradle-Updater")
                 def xml = conn.inputStream.getText("UTF-8")
+                def versions = []
+                def m = (xml =~ /<version>([^<]+)<\/version>/)
+                while (m.find()) {
+                    def v = m.group(1).trim()
+                    if (!v.endsWith("-pre") && !v.endsWith("-snapshot")) {
+                        versions << v
+                    }
+                }
                 def latestVer = null
-                def lm = (xml =~ /<latest>([^<]+)<\/latest>/)
-                if (lm.find()) {
-                    def cand = lm.group(1).trim()
-                    if (!cand.endsWith("-pre") && !cand.endsWith("-snapshot")) {
-                        latestVer = cand
-                    }
-                }
-                if (!latestVer) {
-                    def rm = (xml =~ /<release>([^<]+)<\/release>/)
-                    if (rm.find()) {
-                        def cand = rm.group(1).trim()
-                        if (!cand.endsWith("-pre") && !cand.endsWith("-snapshot")) {
-                            latestVer = cand
-                        }
-                    }
-                }
-                if (!latestVer) {
-                    def versions = []
-                    def m = (xml =~ /<version>([^<]+)<\/version>/)
-                    while (m.find()) {
-                        def v = m.group(1).trim()
-                        if (!v.endsWith("-pre") && !v.endsWith("-snapshot")) {
-                            versions << v
-                        }
-                    }
-                    if (versions) {
-                        versions.sort { a, b -> naturalKey(a) <=> naturalKey(b) }
-                        latestVer = versions.last()
-                    }
+                if (versions) {
+                    versions.sort { a, b -> naturalKey(a) <=> naturalKey(b) }
+                    latestVer = versions.last()
                 }
                 if (latestVer && latestVer != currentVer) {
                     logger.lifecycle("[GTNH Deps] Обновление ${artifact}: ${currentVer} -> ${latestVer}")
@@ -148,6 +130,16 @@ repositories {
     }
 }
 
+// Обновляем компилятор Scala 2.11 до 2.11.12 (полностью бинарно совместим с 2.11.1 в Forge 1.7.10),
+// чтобы поддерживать Java 8 bytecode (-target:jvm-1.8) и default-методы интерфейсов GTNH (-Xexperimental).
+configurations.all {
+    resolutionStrategy {
+        force 'org.scala-lang:scala-library:2.11.12'
+        force 'org.scala-lang:scala-compiler:2.11.12'
+        force 'org.scala-lang:scala-reflect:2.11.12'
+    }
+}
+
 dependencies {
     // Ядро bdlib и Applied Energistics 2 rv3 из GTNH
     compile("com.github.GTNewHorizons:bdlib:${config.bdlib.version}:dev") {
@@ -189,6 +181,7 @@ tasks.withType(JavaCompile) {
 
 tasks.withType(ScalaCompile) {
     scalaCompileOptions.encoding = 'UTF-8'
+    scalaCompileOptions.additionalParameters = ['-Xexperimental']
 }
 
 import org.apache.tools.ant.filters.ReplaceTokens

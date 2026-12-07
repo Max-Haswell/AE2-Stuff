@@ -159,8 +159,14 @@ jobs:
             python3 - <<'PY'
           import pathlib
           lines = pathlib.Path("build.log").read_text(errors="replace").splitlines()
-          err = [l for l in lines if any(k in l for k in ("error:", "FAILURE:", "What went wrong", "Could not", "Caused by:", "Execution failed"))]
-          msg = "\n".join((err[:25] or lines[-25:]))[-2500:]
+          err = [
+              l for l in lines
+              if any(k in l for k in (".scala:", ".java:", "FAILURE:", "What went wrong", "Could not", "Caused by:", "Execution failed"))
+              or "error" in l.lower()
+              or "bad option" in l.lower()
+              or "invalid" in l.lower()
+          ]
+          msg = "\n".join((err[:40] or lines[-40:]))[-3500:]
           msg = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
           print(f"::error title=Gradle build failed::{msg}")
           PY

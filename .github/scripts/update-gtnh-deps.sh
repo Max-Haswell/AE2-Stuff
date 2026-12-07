@@ -32,20 +32,14 @@ fetch_latest_gtnh() {
   if [ -z "$xml" ]; then
     return 1
   fi
-  # Сначала проверяем <latest> / <release>, если они не являются -pre / -snapshot;
-  # иначе сортируем все <version> натуральной сортировкой версий (sort -V), чтобы
-  # 1107 шло после 999 (в XML Nexus версии могут идти лексикографически).
-  ver="$(printf '%s\n' "$xml" | sed -n 's:.*<latest>\([^<]*\)</latest>.*:\1:p' | head -n 1)"
-  if [ -z "$ver" ] || printf '%s' "$ver" | grep -qE '(-pre|-snapshot)$'; then
-    ver="$(printf '%s\n' "$xml" | sed -n 's:.*<release>\([^<]*\)</release>.*:\1:p' | head -n 1)"
-  fi
-  if [ -z "$ver" ] || printf '%s' "$ver" | grep -qE '(-pre|-snapshot)$'; then
-    ver="$(printf '%s\n' "$xml" \
-      | sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' \
-      | grep -v -E '(-pre|-snapshot)$' \
-      | sort -V \
-      | tail -n 1)"
-  fi
+  # Сортируем все <version> натуральной сортировкой версий (sort -V), исключая -pre и -snapshot.
+  # В Nexus тег <latest> может содержать лексикографический максимум (например rv3-beta-999-GTNH
+  # вместо rv3-beta-1107-GTNH), тогда как sort -V по всем <version> всегда находит истинный максимум.
+  ver="$(printf '%s\n' "$xml" \
+    | sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' \
+    | grep -v -E '(-pre|-snapshot)$' \
+    | sort -V \
+    | tail -n 1)"
   [ -n "$ver" ] && printf '%s' "$ver"
 }
 
