@@ -144,7 +144,7 @@ jobs:
         run: |
           chmod +x gradlew
           set +e
-          ./gradlew --no-daemon --stacktrace \
+          ./gradlew --no-daemon \
             -PskipDepUpdate \
             -PreleaseVersion="${{ steps.ver.outputs.full_version }}" \
             setupCIWorkspace build > build.log 2>&1
@@ -154,21 +154,17 @@ jobs:
             tail -n 120 build.log
             echo "### Ошибка сборки Gradle" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -n 60 build.log >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 build.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             python3 - <<'PY'
           import pathlib
-          lines = pathlib.Path("build.log").read_text(errors="replace").splitlines()
-          err = [
-              l for l in lines
-              if any(k in l for k in (".scala:", ".java:", "FAILURE:", "What went wrong", "Could not", "Caused by:", "Execution failed"))
-              or "error" in l.lower()
-              or "bad option" in l.lower()
-              or "invalid" in l.lower()
-          ]
-          msg = "\n".join((err[:40] or lines[-40:]))[-3500:]
-          msg = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print(f"::error title=Gradle build failed::{msg}")
+          lines = [l for l in pathlib.Path("build.log").read_text(errors="replace").splitlines() if not l.lstrip().startswith("at ")]
+          # Берём последние 80 содержательных строк (без Java stacktrace), разбивая на чанки по 2000 символов
+          tail_text = "\n".join(lines[-80:])
+          for idx in range(0, len(tail_text), 2000):
+              chunk = tail_text[idx:idx+2000]
+              chunk = chunk.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Gradle log part {idx//2000 + 1}::{chunk}")
           PY
             exit "$RC"
           fi
