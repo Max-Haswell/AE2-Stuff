@@ -237,7 +237,7 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" \
-              --title "$TAG" \
+              --title "AE2 Stuff - v$V" \
               --notes-file release-notes.md \
               --draft=false \
               --prerelease=false \
@@ -247,7 +247,7 @@ jobs:
             gh release create "$TAG" \
               "$MAIN_JAR" "$DEV_JAR" "$SRC_JAR" \
               --target "$GITHUB_SHA" \
-              --title "$TAG" \
+              --title "AE2 Stuff - v$V" \
               --notes-file release-notes.md \
               --latest
           fi
