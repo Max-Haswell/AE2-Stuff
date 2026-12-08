@@ -2,7 +2,7 @@ name: Релизная сборка AE2 Stuff rv3
 
 # При каждом push с внесёнными изменениями создаётся полноценный релиз
 # (НЕ предрелиз и НЕ черновик) с автоинкрементом номера:
-# например, после AE2.Stuff.rv3-v0.5.1.9 выпускается AE2.Stuff.rv3-v0.5.1.10.
+# например, после v0.5.1.9 выпускается v0.5.1.10 (имена jar остаются AE2.Stuff.rv3-v<версия>.jar).
 on:
   push:
     branches:
@@ -94,13 +94,13 @@ jobs:
           [ -n "$BASE_VER" ] || { echo "::error::ae2stuff.version не найден в build.properties"; exit 1; }
           [ -n "$DEFAULT_BUILD" ] || DEFAULT_BUILD=9
 
-          PREFIX="AE2.Stuff.rv3-v${BASE_VER}."
+          PREFIX="v${BASE_VER}."
 
           # Собираем уже существующие номера как из git-тегов, так и из опубликованных GitHub Releases
-          TAG_NUMS="$(git tag -l "${PREFIX}*" | sed -E "s|^AE2\.Stuff\.rv3-v${BASE_VER//./\\.}\.([0-9]+)$|\1|" | grep -E '^[0-9]+$' || true)"
+          TAG_NUMS="$(git tag -l "${PREFIX}*" | sed -E "s|^v${BASE_VER//./\\.}\.([0-9]+)$|\1|" | grep -E '^[0-9]+$' || true)"
           REL_NUMS="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq 'map(select(.draft == false and .prerelease == false)) | .[].tag_name' 2>/dev/null \
-            | sed -E "s|^AE2\.Stuff\.rv3-v${BASE_VER//./\\.}\.([0-9]+)$|\1|" | grep -E '^[0-9]+$' || true)"
+            | sed -E "s|^v${BASE_VER//./\\.}\.([0-9]+)$|\1|" | grep -E '^[0-9]+$' || true)"
 
           MAX_EXIST="$(printf '%s\n%s\n' "$TAG_NUMS" "$REL_NUMS" | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)"
 
@@ -116,22 +116,22 @@ jobs:
             NEXT_BUILD=$((DEFAULT_BUILD + 1))
           fi
 
-          # Если текущий коммит уже помечен тегом AE2.Stuff.rv3-vX.Y.Z.N (например, при ручном перезапуске), переиспользуем его
-          EXISTING_ON_HEAD="$(git tag --points-at HEAD | grep -E "^AE2\.Stuff\.rv3-v${BASE_VER//./\\.}\.[0-9]+$" | sort -V | tail -n 1 || true)"
+          # Если текущий коммит уже помечен тегом vX.Y.Z.N (например, при ручном перезапуске), переиспользуем его
+          EXISTING_ON_HEAD="$(git tag --points-at HEAD | grep -E "^v${BASE_VER//./\\.}\.[0-9]+$" | sort -V | tail -n 1 || true)"
           if [ -n "$EXISTING_ON_HEAD" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             NEXT_BUILD="${EXISTING_ON_HEAD##*.}"
             PREV_TAG="$(git tag -l "${PREFIX}*" | grep -vxF "$EXISTING_ON_HEAD" | sort -V | tail -n 1 || true)"
           fi
 
           FULL_VER="${BASE_VER}.${NEXT_BUILD}"
-          RELEASE_TAG="AE2.Stuff.rv3-v${FULL_VER}"
+          RELEASE_TAG="v${FULL_VER}"
 
           echo "build_num=${NEXT_BUILD}" >> "$GITHUB_OUTPUT"
           echo "full_version=${FULL_VER}" >> "$GITHUB_OUTPUT"
           echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           echo "prev_tag=${PREV_TAG}" >> "$GITHUB_OUTPUT"
 
-          echo "Следующая релизная версия: ${RELEASE_TAG} (предыдущая: ${PREV_TAG:-AE2.Stuff.rv3-v${BASE_VER}.${DEFAULT_BUILD}})"
+          echo "Следующая релизная версия: ${RELEASE_TAG} (предыдущая: ${PREV_TAG:-v${BASE_VER}.${DEFAULT_BUILD}})"
           echo "### Релизная версия: \`${RELEASE_TAG}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Проверка и обновление зависимостей GTNH до последних версий
