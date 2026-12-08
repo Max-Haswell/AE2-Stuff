@@ -25,8 +25,6 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 FORGE="$(sed -n 's/^forge\.version=//p' "${ROOT_DIR}/build.properties" | head -n 1)"
 FORGE="${FORGE%%-*}"
 FORGE="${FORGE:-10.13.4.1614}"
-BDLIB_MIN="$(sed -n 's/.*ext\.minBdlibVersion = "\([^"]*\)".*/\1/p' "${ROOT_DIR}/build.gradle" | head -n 1)"
-BDLIB_MIN="${BDLIB_MIN:-1.9.4.109}"
 
 END_SHA="$(git rev-parse --verify "${END_REF}^{commit}" 2>/dev/null || git rev-parse HEAD)"
 
@@ -96,7 +94,6 @@ done < <(git log --reverse --no-merges --pretty=tformat:'%H%x1f%h%x1f%s' "$RANGE
   echo
   echo "1. Установите Minecraft 1.7.10 и совместимый Forge (сборка использует Forge ${FORGE})."
   echo "2. Поместите \`AE2.Stuff.rv3-v${VERSION_STR}.jar\` в папку \`mods\` — один и тот же JAR для клиента и сервера."
-  echo "3. Убедитесь, что установлены Applied Energistics 2 (rv3) и BD lib (\`${BDLIB_MIN}\` или новее): в сборке GTNH они уже присутствуют."
-  echo "4. Установите на сервер [EventHelper](https://github.com/Max-Haswell/EventHelper/releases). Клиентская сборка не требует EventHelper."
-  echo "5. Удалите предыдущие версии AE2 Stuff из соответствующих папок \`mods\` и перезапустите клиент и сервер."
+  echo "3. Убедитесь, что установлены [Applied Energistics 2 (rv3)](https://github.com/GTNewHorizons/Applied-Energistics-2-Unofficial/releases) и [BdLib](https://github.com/GTNewHorizons/bdlib/releases) так как они обязательны."
+  echo "4. Удалите предыдущие версии AE2 Stuff из соответствующих папок \`mods\` и перезапустите клиент и сервер."
 } > "$OUT"
