@@ -7,6 +7,7 @@ item.ae2stuff.WirelessKit.name=Wireless Setup Kit
 item.ae2stuff.Visualiser.name=Network Visualisation Tool
 
 ae2stuff.error.not_connected=Network not connected
+ae2stuff.error.protected=Area protection - you are not allowed to break this machine
 
 ae2stuff.waila.sleep.true=Sleeping
 ae2stuff.waila.sleep.false=Working

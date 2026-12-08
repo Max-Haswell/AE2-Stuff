@@ -5,6 +5,7 @@ import java.util
 import appeng.api.config.SecurityPermissions
 import cofh.api.block.IDismantleable
 import cpw.mods.fml.common.Optional
+import net.bdew.ae2stuff.compat.EventHelperBridge
 import net.bdew.ae2stuff.compat.WrenchRegistry
 import net.bdew.ae2stuff.grid.{GridTile, Security}
 import net.bdew.lib.Misc
@@ -29,7 +30,8 @@ trait BlockWrenchable extends Block with IDismantleable {
 
   override def dismantleBlock(player: EntityPlayer, world: World, x: Int, y: Int, z: Int, returnDrops: Boolean): util.ArrayList[ItemStack] = {
     val ret = new util.ArrayList[ItemStack]()
-    if (world.isRemote || !canPlayerModifyBlock(world, x, y, z, player)) return ret
+    if (world.isRemote || !canPlayerModifyBlock(world, x, y, z, player) ||
+      EventHelperBridge.cantBreak(player, world, x, y, z)) return ret
 
     val item =
       if (this.isInstanceOf[BlockKeepData]) {
@@ -54,7 +56,7 @@ trait BlockWrenchable extends Block with IDismantleable {
   }
 
   override def canDismantle(player: EntityPlayer, world: World, x: Int, y: Int, z: Int): Boolean =
-    canPlayerModifyBlock(world, x, y, z, player)
+    canPlayerModifyBlock(world, x, y, z, player) && !EventHelperBridge.cantBreak(player, world, x, y, z)
 
   def hasBlockGui: Boolean = true
 
@@ -68,11 +70,13 @@ trait BlockWrenchable extends Block with IDismantleable {
         wrench <- WrenchRegistry.findWrench(player, stack, x, y, z)
       } {
         if (!world.isRemote) {
-          if (canPlayerModifyBlock(world, x, y, z, player)) {
+          if (!canPlayerModifyBlock(world, x, y, z, player)) {
+            player.addChatMessage(L("ae2stuff.wireless.tool.security.player").setColor(Color.RED))
+          } else if (EventHelperBridge.cantBreak(player, world, x, y, z)) {
+            player.addChatMessage(L("ae2stuff.error.protected").setColor(Color.RED))
+          } else {
             wrench.doWrench(player, stack, x, y, z)
             world.func_147480_a(x, y, z, true) // destroyBlock
-          } else {
-            player.addChatMessage(L("ae2stuff.wireless.tool.security.player").setColor(Color.RED))
           }
         }
         return true
