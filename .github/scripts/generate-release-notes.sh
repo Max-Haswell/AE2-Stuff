@@ -72,27 +72,31 @@ while IFS=$'\x1f' read -r sha short subject; do
   subject="${subject//|/\\|}"
   # Оформление как в образце: предложение с точкой в конце
   [[ "$subject" =~ [.!?]$ ]] || subject="${subject}."
-  printf '| %d | %s | %s | [`%s`](%s/commit/%s) |\n' \
+  printf '| %d | %s | %s | [%s](%s/commit/%s) |\n' \
     "$idx" "$(classify "$subject")" "$subject" "$short" "$REPO_URL" "$sha" >> "$ROWS"
 done < <(git log --reverse --no-merges --pretty=tformat:'%H%x1f%h%x1f%s' "$RANGE")
 
 {
-  echo "## Внесённые изменения"
+  # Заголовки - h3: GitHub даёт автоматическую линию снизу только h1/h2,
+  # единственная линия между секциями - явный разделитель "---" перед установкой.
+  echo "### Внесённые изменения"
   echo
   echo "| # | Тип | Описание изменения | Коммит |"
-  echo "|---:|---|---|---|"
+  echo "|---|---|---|---|"
   if [ "$idx" -gt 0 ]; then
     cat "$ROWS"
   else
     SHORT_HEAD="$(git rev-parse --short=7 "${END_SHA}")"
-    echo "| 1 | Проверено | Релизная пересборка с актуальными зависимостями GTNH. Игровая механика не менялась. | [\`${SHORT_HEAD}\`](${REPO_URL}/commit/${END_SHA}) |"
+    echo "| 1 | Проверено | Релизная пересборка с актуальными зависимостями GTNH. Игровая механика не менялась. | [${SHORT_HEAD}](${REPO_URL}/commit/${END_SHA}) |"
   fi
   echo
-  echo "## Установка"
+  echo "---"
+  echo
+  echo "### Установка"
   echo
   echo "1. Установите Minecraft 1.7.10 и совместимый Forge (сборка использует Forge ${FORGE})."
   echo "2. Поместите \`AE2.Stuff.rv3-v${VERSION_STR}.jar\` в папку \`mods\` — один и тот же JAR для клиента и сервера."
   echo "3. Убедитесь, что установлены Applied Energistics 2 (rv3) и BD lib (\`${BDLIB_MIN}\` или новее): в сборке GTNH они уже присутствуют."
-  echo "4. Необязательно: установите на сервер [EventHelper](https://github.com/Max-Haswell/EventHelper) — разбор машин гаечным ключом будет уважать защиту территорий. Клиенту EventHelper не требуется."
+  echo "4. Установите на сервер [EventHelper](https://github.com/Max-Haswell/EventHelper/releases). Клиентская сборка не требует EventHelper."
   echo "5. Удалите предыдущие версии AE2 Stuff из соответствующих папок \`mods\` и перезапустите клиент и сервер."
 } > "$OUT"
