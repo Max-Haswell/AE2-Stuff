@@ -42,4 +42,7 @@ ae2stuff.visualiser.mode.channels=Show Channels
 ae2stuff.visualiser.mode.nonum=Show Channels and Nodes
 ae2stuff.visualiser.mode.p2p=Show P2P Links
 
+ae2stuff.update.available=New version of AE2 Stuff is available: %s (you have %s)
+ae2stuff.update.download=Click here to open the releases page
+
 itemGroup.bdew.ae2stuff=AE2 Stuff

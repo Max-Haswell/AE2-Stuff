@@ -19,7 +19,7 @@ import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.ae2stuff.compat.WrenchRegistry
 import net.bdew.ae2stuff.items.visualiser.{VisualiserOverlayRender, VisualiserPlayerTracker}
 import net.bdew.ae2stuff.machines.wireless.WirelessOverlayRender
-import net.bdew.ae2stuff.misc.{Icons, MouseEventHandler, OverlayRenderHandler}
+import net.bdew.ae2stuff.misc.{Icons, MouseEventHandler, OverlayRenderHandler, UpdateChecker, UpdateNotifyHandler}
 import net.bdew.ae2stuff.network.NetHandler
 import net.bdew.lib.Event
 import net.bdew.lib.gui.GuiHandler
@@ -36,6 +36,9 @@ object AE2Stuff {
   final val channel = "bdew.ae2stuff"
 
   var configDir: File = null
+
+  /** Mod version from @Mod metadata (e.g. "0.5.1.23"); null before preInit */
+  var version: String = null
 
   val guiHandler = new GuiHandler {
     override def getServerGuiElement(ID: Int, player: EntityPlayer, world: World, x: Int, y: Int, z: Int): AnyRef =
@@ -67,6 +70,7 @@ object AE2Stuff {
   @EventHandler
   def preInit(event: FMLPreInitializationEvent) {
     log = event.getModLog
+    version = event.getModMetadata.version
     configDir = new File(event.getModConfigurationDirectory, "AE2Stuff")
     TuningLoader.loadConfigFiles()
     Machines.load()
@@ -80,6 +84,7 @@ object AE2Stuff {
     OverlayRenderHandler.register(VisualiserOverlayRender)
     VisualiserOverlayRender.init()
     MouseEventHandler.init()
+    UpdateNotifyHandler.init()
   }
 
   @EventHandler
@@ -100,6 +105,7 @@ object AE2Stuff {
   def postInit(event: FMLPostInitializationEvent) {
     TuningLoader.loadDelayed()
     onPostInit.trigger(event)
+    UpdateChecker.checkAsync(event.getSide)
   }
 
   @EventHandler
