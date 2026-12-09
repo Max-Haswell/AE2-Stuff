@@ -5,7 +5,8 @@ import cpw.mods.fml.common.gameevent.TickEvent
 import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.lib.{Client, Misc}
 import net.bdew.lib.helpers.ChatHelper._
-import net.minecraft.util.{ChatClickEvent, ChatComponentText, EnumChatFormatting}
+import net.minecraft.event.ClickEvent
+import net.minecraft.util.{ChatComponentText, EnumChatFormatting}
 
 /**
  * Client-side notifier: shows a chat message with a clickable link
@@ -36,7 +37,7 @@ object UpdateNotifyHandler {
         link.getChatStyle
           .setColor(EnumChatFormatting.YELLOW)
           .setUnderlined(true)
-          .setChatClickEvent(new ChatClickEvent(ChatClickEvent.Action.OPEN_URL, UpdateChecker.releasesUrl))
+          .setChatClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, UpdateChecker.releasesUrl))
         player.addChatMessage(link)
     }
   }
