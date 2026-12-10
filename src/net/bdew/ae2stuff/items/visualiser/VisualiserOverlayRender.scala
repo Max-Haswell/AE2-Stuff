@@ -22,14 +22,17 @@ import org.lwjgl.opengl.GL11
 object VisualiserOverlayRender extends WorldOverlayRenderer {
   val SIZE = 0.2D
 
-  var currentLinks = new VisualisationData()
-  var dense = Seq.empty[VLink]
-  var normal = Seq.empty[VLink]
+  // Доступ из двух потоков: clientChain-хендлер пишет из Netty-потока,
+  // рендер и clearCache работают в главном клиентском треде — нужна @volatile
+  // гарантия видимости (JMM), иначе рендер может не увидеть свежие данные.
+  @volatile var currentLinks = new VisualisationData()
+  @volatile var dense = Seq.empty[VLink]
+  @volatile var normal = Seq.empty[VLink]
 
-  var staticList = -1
-  var needListRefresh = true
-  private var lastMode: VisualisationModes.Value = null
-  private var lastBound: Option[(BlockRef, Int)] = None
+  var staticList = -1 // только render-тред
+  @volatile var needListRefresh = true
+  private var lastMode: VisualisationModes.Value = null // только render-тред
+  @volatile private var lastBound: Option[(BlockRef, Int)] = None
 
   def init(): Unit = {
     FMLCommonHandler.instance().bus().register(this)
