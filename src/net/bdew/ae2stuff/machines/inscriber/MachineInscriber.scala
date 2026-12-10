@@ -12,6 +12,7 @@ package net.bdew.ae2stuff.machines.inscriber
 import appeng.api.config.Upgrades
 import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.ae2stuff.AE2Stuff
+import net.bdew.ae2stuff.misc.MainThreadQueue
 import net.bdew.ae2stuff.network.{MsgSetLock, NetHandler}
 import net.bdew.lib.Misc
 import net.bdew.lib.gui.GuiProvider
@@ -36,16 +37,18 @@ object MachineInscriber extends Machine("Inscriber", BlockInscriber) with GuiPro
 
   NetHandler.regServerHandler {
     case (MsgSetLock(slot, lock), player) =>
-      Misc.asInstanceOpt(player.openContainer, classOf[ContainerInscriber])
-        .filter(_.canInteractWith(player))
-        .foreach { cont =>
-          slot match {
-            case "top" => cont.te.topLocked := lock
-            case "bottom" => cont.te.bottomLocked := lock
-            case other =>
-              AE2Stuff.logWarn("Invalid slot '%s' in MsgSetLock from player %s", other, player.getCommandSenderName)
+      MainThreadQueue.enqueue { () =>
+        Misc.asInstanceOpt(player.openContainer, classOf[ContainerInscriber])
+          .filter(_.canInteractWith(player))
+          .foreach { cont =>
+            slot match {
+              case "top" => cont.te.topLocked := lock
+              case "bottom" => cont.te.bottomLocked := lock
+              case other =>
+                AE2Stuff.logWarn("Invalid slot '%s' in MsgSetLock from player %s", other, player.getCommandSenderName)
+            }
           }
-        }
+      }
   }
 
   @SideOnly(Side.CLIENT)

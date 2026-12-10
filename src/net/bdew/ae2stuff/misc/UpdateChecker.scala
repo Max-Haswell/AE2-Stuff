@@ -5,7 +5,6 @@ import java.net.{HttpURLConnection, URL}
 import java.nio.charset.StandardCharsets
 
 import com.google.gson.JsonParser
-import cpw.mods.fml.relauncher.Side
 import net.bdew.ae2stuff.{AE2Stuff, Tuning}
 
 /**
@@ -59,7 +58,10 @@ object UpdateChecker {
         .exists { case (a, b) => a > b }
     }).getOrElse(false)
 
-  def checkAsync(side: Side): Unit = {
+  /** Only tags in release format (v1, v0.5.1.23, ...) are considered */
+  private final val releaseTagRx = """^v\d+(\.\d+)*$""".r
+
+  def checkAsync(): Unit = {
     if (!enabled) {
       AE2Stuff.logDebug("Update checker is disabled in config")
       return
@@ -114,7 +116,7 @@ object UpdateChecker {
         if (tag == null || tag.isJsonNull) {
           AE2Stuff.logDebug("Update check: GitHub API response has no tag_name")
           None
-        } else Option(tag.getAsString).filter(_.nonEmpty)
+        } else Option(tag.getAsString).filter(t => t.nonEmpty && releaseTagRx.pattern.matcher(t).matches())
       }
     } catch {
       case t: Throwable =>

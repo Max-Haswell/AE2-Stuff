@@ -19,7 +19,7 @@ import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.ae2stuff.compat.WrenchRegistry
 import net.bdew.ae2stuff.items.visualiser.{VisualiserOverlayRender, VisualiserPlayerTracker}
 import net.bdew.ae2stuff.machines.wireless.WirelessOverlayRender
-import net.bdew.ae2stuff.misc.{Icons, MouseEventHandler, OverlayRenderHandler, UpdateChecker, UpdateNotifyHandler}
+import net.bdew.ae2stuff.misc.{Icons, MainThreadQueue, MouseEventHandler, OverlayRenderHandler, UpdateChecker, UpdateNotifyHandler}
 import net.bdew.ae2stuff.network.NetHandler
 import net.bdew.lib.Event
 import net.bdew.lib.gui.GuiHandler
@@ -95,6 +95,7 @@ object AE2Stuff {
       initClient()
     }
     VisualiserPlayerTracker.init()
+    MainThreadQueue.init()
     WrenchRegistry.init()
     FMLInterModComms.sendMessage("Waila", "register", "net.bdew.ae2stuff.waila.WailaHandler.loadCallback")
   }
@@ -105,7 +106,7 @@ object AE2Stuff {
   def postInit(event: FMLPostInitializationEvent) {
     TuningLoader.loadDelayed()
     onPostInit.trigger(event)
-    UpdateChecker.checkAsync(event.getSide)
+    UpdateChecker.checkAsync()
   }
 
   @EventHandler

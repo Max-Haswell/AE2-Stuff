@@ -10,6 +10,7 @@
 package net.bdew.ae2stuff.machines.encoder
 
 import cpw.mods.fml.relauncher.{Side, SideOnly}
+import net.bdew.ae2stuff.misc.MainThreadQueue
 import net.bdew.ae2stuff.network.{MsgSetRecipe, MsgSetRecipe2, MsgSetRecipe3, NetHandler}
 import net.bdew.lib.Misc
 import net.bdew.lib.gui.GuiProvider
@@ -37,36 +38,40 @@ object MachineEncoder extends Machine("Encoder", BlockEncoder) with GuiProvider 
         .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED)))
 
     case (MsgSetRecipe2(recipe), player) =>
-      Misc.asInstanceOpt(player.openContainer, classOf[ContainerEncoder])
-        .filter(_.canInteractWith(player))
-        .foreach { cont =>
-          val map = Option(recipe).getOrElse(Map.empty)
-          for ((slotNum, recIdx) <- cont.te.slots.recipe.zipWithIndex) {
-            val items = map.getOrElse(recIdx, List.empty).take(64).flatMap(s => Option(s).flatMap(x => Option(x.stack))).filter(_.getItem != null)
-            if (items.nonEmpty)
-              cont.te.setInventorySlotContents(slotNum, cont.te.findMatchingRecipeStack(items))
-            else
-              cont.te.setInventorySlotContents(slotNum, null)
+      MainThreadQueue.enqueue { () =>
+        Misc.asInstanceOpt(player.openContainer, classOf[ContainerEncoder])
+          .filter(_.canInteractWith(player))
+          .foreach { cont =>
+            val map = Option(recipe).getOrElse(Map.empty)
+            for ((slotNum, recIdx) <- cont.te.slots.recipe.zipWithIndex) {
+              val items = map.getOrElse(recIdx, List.empty).take(64).flatMap(s => Option(s).flatMap(x => Option(x.stack))).filter(_.getItem != null)
+              if (items.nonEmpty)
+                cont.te.setInventorySlotContents(slotNum, cont.te.findMatchingRecipeStack(items))
+              else
+                cont.te.setInventorySlotContents(slotNum, null)
+            }
+            cont.updateRecipe()
           }
-          cont.updateRecipe()
-        }
+      }
 
     case (MsgSetRecipe3(data), player) =>
-      Misc.asInstanceOpt(player.openContainer, classOf[ContainerEncoder])
-        .filter(_.canInteractWith(player))
-        .foreach { cont =>
-          for ((slotNum, recIdx) <- cont.te.slots.recipe.zipWithIndex) {
-            val items =
-              if (data != null && data.tag != null)
-                data.tag.getList[NBTTagCompound](recIdx.toString).take(64).flatMap(t => Option(ItemStack.loadItemStackFromNBT(t))).filter(_.getItem != null)
+      MainThreadQueue.enqueue { () =>
+        Misc.asInstanceOpt(player.openContainer, classOf[ContainerEncoder])
+          .filter(_.canInteractWith(player))
+          .foreach { cont =>
+            for ((slotNum, recIdx) <- cont.te.slots.recipe.zipWithIndex) {
+              val items =
+                if (data != null && data.tag != null)
+                  data.tag.getList[NBTTagCompound](recIdx.toString).take(64).flatMap(t => Option(ItemStack.loadItemStackFromNBT(t))).filter(_.getItem != null)
+                else
+                  Seq.empty
+              if (items.nonEmpty)
+                cont.te.setInventorySlotContents(slotNum, cont.te.findMatchingRecipeStack(items))
               else
-                Seq.empty
-            if (items.nonEmpty)
-              cont.te.setInventorySlotContents(slotNum, cont.te.findMatchingRecipeStack(items))
-            else
-              cont.te.setInventorySlotContents(slotNum, null)
+                cont.te.setInventorySlotContents(slotNum, null)
+            }
+            cont.updateRecipe()
           }
-          cont.updateRecipe()
-        }
+      }
   }
 }

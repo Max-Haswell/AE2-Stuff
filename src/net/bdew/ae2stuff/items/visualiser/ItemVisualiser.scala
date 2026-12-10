@@ -16,7 +16,7 @@ import appeng.api.config.SecurityPermissions
 import appeng.api.networking.{GridFlags, IGridConnection, IGridHost, IGridNode}
 import cpw.mods.fml.relauncher.{Side, SideOnly}
 import net.bdew.ae2stuff.grid.Security
-import net.bdew.ae2stuff.misc.ItemLocationStore
+import net.bdew.ae2stuff.misc.{ItemLocationStore, MainThreadQueue}
 import net.bdew.ae2stuff.network.{MsgVisualisationData, MsgVisualisationMode, NetHandler}
 import net.bdew.lib.Misc
 import net.bdew.lib.block.BlockRef
@@ -90,12 +90,13 @@ object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
 
   NetHandler.regServerHandler {
     case (MsgVisualisationMode(mode), player) =>
-      if (mode != null && modes.contains(mode) &&
-        player.inventory.getCurrentItem != null && player.inventory.getCurrentItem.getItem == this) {
-        setMode(player.inventory.getCurrentItem, mode)
+      MainThreadQueue.enqueue { () =>
+        if (mode != null && modes.contains(mode) &&
+          player.inventory.getCurrentItem != null && player.inventory.getCurrentItem.getItem == this) {
+          setMode(player.inventory.getCurrentItem, mode)
 
-        import net.bdew.lib.helpers.ChatHelper._
-        player.addChatMessage(L("ae2stuff.visualiser.set", L("ae2stuff.visualiser.mode." + mode.toString.toLowerCase(Locale.US)).setColor(Color.YELLOW)))
+          player.addChatMessage(L("ae2stuff.visualiser.set", L("ae2stuff.visualiser.mode." + mode.toString.toLowerCase(Locale.US)).setColor(Color.YELLOW)))
+        }
       }
   }
 
