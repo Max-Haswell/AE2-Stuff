@@ -30,8 +30,6 @@ if (!project.hasProperty('skipDepUpdate')) {
             "ccc.version"       : "CodeChickenCore",
             "waila.version"     : "waila",
             "buildcraft.version": "BuildCraft",
-            "gtnhlib.version"   : "GTNHLib",
-            "baubles.version"   : "Baubles-Expanded",
         ]
         def naturalKey = { String s ->
             s.findAll(/\d+|\D+/).collect { it.isInteger() ? String.format("%010d", it.toLong()) : it }.join('')
@@ -151,12 +149,6 @@ dependencies {
         transitive = false
     }
     compile("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:${config.ae2.version}:dev") {
-        transitive = false
-    }
-    compile("com.github.GTNewHorizons:GTNHLib:${config.gtnhlib.version}:dev") {
-        transitive = false
-    }
-    compile("com.github.GTNewHorizons:Baubles-Expanded:${config.baubles.version}:api") {
         transitive = false
     }
 

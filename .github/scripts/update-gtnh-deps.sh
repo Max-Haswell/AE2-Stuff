@@ -50,8 +50,6 @@ DEPS=(
   "ccc.version:CodeChickenCore"
   "waila.version:waila"
   "buildcraft.version:BuildCraft"
-  "gtnhlib.version:GTNHLib"
-  "baubles.version:Baubles-Expanded"
 )
 
 ROWS=""
