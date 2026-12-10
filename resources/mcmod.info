@@ -2,14 +2,15 @@
 {
   "modid": "ae2stuff",
   "name": "AE2 Stuff",
-  "description": "",
+  "description": "Addon for Applied Energistics 2 (Minecraft 1.7.10, rv3): Pattern Encoder, Advanced Inscriber, Crystal Growth Chamber, Wireless Connector. Actively maintained fork with dozens of fixes.",
   "version": "@AE2STUFF_VER@",
-  "url": "bdew.net",
+  "url": "https://github.com/Max-Haswell/AE2-Stuff",
   "updateUrl": "",
   "authorList": [
-    "bdew"
+    "bdew",
+    "Max-Haswell"
   ],
-  "credits": "",
+  "credits": "Original mod by bdew",
   "logoFile": "",
   "screenshots": [
   ],
