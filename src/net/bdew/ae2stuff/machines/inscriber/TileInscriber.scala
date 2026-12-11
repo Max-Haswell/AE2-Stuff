@@ -99,8 +99,10 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
           val progressPerTick = (1F / ticks) * (1 + upgrades.cards(Upgrades.SPEED))
           val powerNeeded = MachineInscriber.cyclePower * progressPerTick
           if (powerStored >= powerNeeded) {
-            // Have enough power - consume it and add to progress
-            progress += progressPerTick
+            // Have enough power - consume it and add to progress.
+            // Кламп к 1.0: с картами скорости перескок через единицу даёт fill>1
+            // в прогресс-баре (UV за пределами текстуры атласа).
+            progress := math.min(1F, progress.value + progressPerTick)
             powerStored -= powerNeeded
           } else {
             // Not enough power - sleep
@@ -209,27 +211,36 @@ class TileInscriber extends TileDataSlots with GridTile with SidedInventory with
   def findFinalRecipe: Option[IInscriberRecipe] =
     AEApi.instance().registries().inscriber().getRecipes find isMatchingFullRecipe
 
+  // Сторонние реализации IInscriberRecipe могут нарушить контракт:
+  // вернуть null из getTopOptional/getBottomOptional или getInputs —
+  // нормализуем, чтобы чужой баг не уронил тик сервера.
+  private def safeOptional(o: Optional[ItemStack]): Optional[ItemStack] =
+    if (o == null) Optional.absent() else o
+
+  private def recipeInputs(rec: IInscriberRecipe): Seq[ItemStack] =
+    if (rec.getInputs == null) Seq.empty else rec.getInputs.toSeq
+
   def isMatchingFullRecipe(rec: IInscriberRecipe): Boolean = {
     val top = getStackInSlot(slots.top)
     val middle = getStackInSlot(slots.middle)
     val bottom = getStackInSlot(slots.bottom)
     if (middle == null) return false
-    val recTop = rec.getTopOptional.orNull()
-    val recBottom = rec.getBottomOptional.orNull()
+    val recTop = safeOptional(rec.getTopOptional).orNull()
+    val recBottom = safeOptional(rec.getBottomOptional).orNull()
     val platesMatch =
       (isSameRecipeStack(recTop, top) && isSameRecipeStack(recBottom, bottom)) ||
         (isSameRecipeStack(recTop, bottom) && isSameRecipeStack(recBottom, top))
-    platesMatch && rec.getInputs.exists(rs => isSameRecipeStack(rs, middle))
+    platesMatch && recipeInputs(rec).exists(rs => isSameRecipeStack(rs, middle))
   }
 
   private def matchesPartialSide(recPlate: Optional[ItemStack], slotOpt: Option[ItemStack]): Boolean =
     slotOpt.forall(s => recPlate.isPresent && isSameRecipeStack(recPlate.get(), s))
 
   def isMatchingPartialRecipe(rec: IInscriberRecipe, top: Option[ItemStack], middle: Option[ItemStack], bottom: Option[ItemStack]): Boolean = {
-    if (middle.exists(m => !rec.getInputs.exists(rs => isSameRecipeStack(rs, m))))
+    if (middle.exists(m => !recipeInputs(rec).exists(rs => isSameRecipeStack(rs, m))))
       return false
-    (matchesPartialSide(rec.getTopOptional, top) && matchesPartialSide(rec.getBottomOptional, bottom)) ||
-      (matchesPartialSide(rec.getTopOptional, bottom) && matchesPartialSide(rec.getBottomOptional, top))
+    (matchesPartialSide(safeOptional(rec.getTopOptional), top) && matchesPartialSide(safeOptional(rec.getBottomOptional), bottom)) ||
+      (matchesPartialSide(safeOptional(rec.getTopOptional), bottom) && matchesPartialSide(safeOptional(rec.getBottomOptional), top))
   }
 
   def isValidPartialRecipe(top: Option[ItemStack], middle: Option[ItemStack], bottom: Option[ItemStack]): Boolean = {
