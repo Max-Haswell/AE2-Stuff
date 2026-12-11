@@ -48,8 +48,7 @@ class BaseDataProvider[T](cls: Class[T]) extends IWailaDataProvider {
         tip.addAll(getTailStrings(accessor.getBlock.asInstanceOf[T], itemStack, accessor, config))
     } catch {
       case e: Throwable =>
-        AE2Stuff.logWarn("Error in waila handler: %s", e.toString)
-        e.printStackTrace()
+        AE2Stuff.logWarnException("Error in waila handler", e)
         tip.add("[%s%s%s]".format(EnumChatFormatting.RED, e.toString, EnumChatFormatting.RESET))
     }
     tip
@@ -63,8 +62,7 @@ class BaseDataProvider[T](cls: Class[T]) extends IWailaDataProvider {
         tip.addAll(getHeadStrings(accessor.getBlock.asInstanceOf[T], itemStack, accessor, config))
     } catch {
       case e: Throwable =>
-        AE2Stuff.logWarn("Error in waila handler: %s", e.toString)
-        e.printStackTrace()
+        AE2Stuff.logWarnException("Error in waila handler", e)
         tip.add("[%s%s%s]".format(EnumChatFormatting.RED, e.toString, EnumChatFormatting.RESET))
     }
     tip
@@ -78,8 +76,7 @@ class BaseDataProvider[T](cls: Class[T]) extends IWailaDataProvider {
         tip.addAll(getBodyStrings(accessor.getBlock.asInstanceOf[T], itemStack, accessor, config))
     } catch {
       case e: Throwable =>
-        AE2Stuff.logWarn("Error in waila handler: %s", e.toString)
-        e.printStackTrace()
+        AE2Stuff.logWarnException("Error in waila handler", e)
         tip.add("[%s%s%s]".format(EnumChatFormatting.RED, e.toString, EnumChatFormatting.RESET))
     }
     tip
