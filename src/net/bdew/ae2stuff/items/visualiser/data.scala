@@ -90,6 +90,17 @@ class VisualisationData(var nodes: Seq[VNode], var links: Seq[VLink]) extends Ex
 object VisualisationData {
   final val VERSION = 1
   final val MAX_ELEMENTS = 65536
+
+  /** Приблизительный оверхед Java-сериализации (заголовок потока + дескрипторы классов) */
+  final val SERIALIZED_OVERHEAD = 2048
+
+  /** Vanilla 1.7.10 ограничивает custom payload 32767 байтами (short-длина в C17/S3F) —
+    * берём запас: переполнение при отправке разрывает соединение игроку */
+  final val MAX_PACKET_BYTES = 30720
+
+  /** Оценка размера: node = 3×int + flags(byte), link = 2×int + channels(byte) + flags(byte) */
+  def estimatedSize(nodes: Int, links: Int): Int =
+    nodes * 13 + links * 9 + SERIALIZED_OVERHEAD
 }
 
 object VisualisationModes extends Enumeration {

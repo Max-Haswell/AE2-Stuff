@@ -15,6 +15,7 @@ import java.util.Locale
 import appeng.api.config.SecurityPermissions
 import appeng.api.networking.{GridFlags, IGridConnection, IGridHost, IGridNode}
 import cpw.mods.fml.relauncher.{Side, SideOnly}
+import net.bdew.ae2stuff.AE2Stuff
 import net.bdew.ae2stuff.grid.Security
 import net.bdew.ae2stuff.misc.{ItemLocationStore, MainThreadQueue}
 import net.bdew.ae2stuff.network.{MsgVisualisationData, MsgVisualisationMode, NetHandler}
@@ -32,6 +33,9 @@ import net.minecraftforge.common.util.ForgeDirection
 
 object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
   setMaxStackSize(1)
+
+  /** Предупреждение о слишком большой сети логируется один раз за запуск */
+  private var oversizeWarned = false
 
   val modes: List[VisualisationModes.Value] = List(
     VisualisationModes.FULL,
@@ -143,7 +147,18 @@ object ItemVisualiser extends SimpleItem("Visualiser") with ItemLocationStore {
           VLink(n1, n2, clampedChannels, flags)
         }
 
-        NetHandler.sendTo(MsgVisualisationData(new VisualisationData(nodes.values.toList, connList.toList)), player)
+        val data = new VisualisationData(nodes.values.toList, connList.toList)
+        // Огромные сети не влезают в vanilla-лимит 32767 байт на custom payload —
+        // отправка такого пакета разорвала бы соединение игроку. Пропускаем с предупреждением в лог.
+        if (VisualisationData.estimatedSize(data.nodes.size, data.links.size) <= VisualisationData.MAX_PACKET_BYTES)
+          NetHandler.sendTo(MsgVisualisationData(data), player)
+        else if (!oversizeWarned) {
+          oversizeWarned = true
+          AE2Stuff.logWarn(
+            "Visualiser: network at %d,%d,%d is too large to visualize (%d nodes, %d links) - skipping update",
+            loc.x, loc.y, loc.z, data.nodes.size, data.links.size
+          )
+        }
       }
     }
   }

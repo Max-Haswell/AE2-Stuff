@@ -66,7 +66,8 @@ class SlotFakeEncodedPattern(inv: TileEncoder, slot: Int, x: Int, y: Int) extend
           inv.decrStackSize(inv.slots.patterns, 1)
         }
       } else if (mods == 1) {
-        // Кладём только в основной инвентарь игрока (0..35), исключая слоты брони (36..39)
+        // Кладём только в основной инвентарь игрока: mainInventory 1.7.10 = 36 слотов
+        // (хотбар 0..8 догоняет отдельно ниже); броня хранится отдельным массивом и не затрагивается
         var rem = ItemUtils.addStackToSlots(encoded.copy(), player.inventory, 9 until player.inventory.mainInventory.length, true)
         if (rem != null)
           rem = ItemUtils.addStackToSlots(rem, player.inventory, 0 until 9, true)
