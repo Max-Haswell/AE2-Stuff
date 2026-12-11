@@ -45,9 +45,6 @@ object TuningLoader {
     val cfgStore = Tuning
     override def newParser() = new Parser
 
-    val materials = AE2Defs.materials
-    val parts = AE2Defs.parts
-
     def getOptionalStack(s: Optional[ItemStack], name: String): ItemStack = {
       if (s != null && s.isPresent && s.get() != null)
         s.get()
