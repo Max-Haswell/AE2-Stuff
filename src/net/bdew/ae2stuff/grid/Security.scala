@@ -12,7 +12,7 @@ package net.bdew.ae2stuff.grid
 import appeng.api.AEApi
 import appeng.api.config.SecurityPermissions
 import appeng.api.networking.security.ISecurityGrid
-import appeng.api.networking.{IGrid, IGridNode}
+import appeng.api.networking.IGrid
 import com.mojang.authlib.GameProfile
 import net.minecraft.entity.player.EntityPlayer
 
@@ -26,12 +26,5 @@ object Security {
     val gs = grid.getCache[ISecurityGrid](classOf[ISecurityGrid])
     if (gs == null || !gs.isAvailable) return true
     gs.hasPermission(playerID, permission)
-  }
-
-  def isNodeOnSecureNetwork(n: IGridNode): Boolean = {
-    if (n == null || n.getGrid == null) return false
-    val gs = n.getGrid.getCache[ISecurityGrid](classOf[ISecurityGrid])
-    if (gs == null) return false
-    gs.isAvailable
   }
 }

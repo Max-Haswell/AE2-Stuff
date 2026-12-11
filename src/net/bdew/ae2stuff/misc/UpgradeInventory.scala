@@ -14,7 +14,6 @@ import appeng.api.implementations.items.IUpgradeModule
 import net.bdew.ae2stuff.grid.SleepableTile
 import net.bdew.lib.data.DataSlotInventory
 import net.bdew.lib.data.base.{TileDataSlots, UpdateKind}
-import net.bdew.lib.items.ItemUtils
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
 
@@ -46,15 +45,5 @@ class UpgradeInventory(name: String, parent: TileDataSlots, size: Int, kinds: Se
     if (parent.isInstanceOf[SleepableTile])
       parent.asInstanceOf[SleepableTile].wakeup()
     super.markDirty()
-  }
-
-  def dropInventory(): Unit = {
-    if (parent.getWorldObj != null && !parent.getWorldObj.isRemote) {
-      for (stack <- inv if stack != null) {
-        ItemUtils.throwItemAt(parent.getWorldObj, parent.xCoord, parent.yCoord, parent.zCoord, stack)
-      }
-      inv = new Array[ItemStack](inv.length)
-      updateUpgradeCounts()
-    }
   }
 }
