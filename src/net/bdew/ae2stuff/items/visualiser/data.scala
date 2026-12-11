@@ -98,9 +98,12 @@ object VisualisationData {
     * берём запас: переполнение при отправке разрывает соединение игроку */
   final val MAX_PACKET_BYTES = 30720
 
-  /** Оценка размера: node = 3×int + flags(byte), link = 2×int + channels(byte) + flags(byte) */
+  /** Оценка размера — ВЕРХНЯЯ граница: node = 3×int + flags(byte) = 13,
+    * link = 2×int + channels(byte) + flags(byte) = 10;
+    * реальный оверхед сериализации (~1 КБ: заголовок потока + дескрипторы)
+    * меньше буфера SERIALIZED_OVERHEAD, поэтому estimate >= фактического размера */
   def estimatedSize(nodes: Int, links: Int): Int =
-    nodes * 13 + links * 9 + SERIALIZED_OVERHEAD
+    nodes * 13 + links * 10 + SERIALIZED_OVERHEAD
 }
 
 object VisualisationModes extends Enumeration {
