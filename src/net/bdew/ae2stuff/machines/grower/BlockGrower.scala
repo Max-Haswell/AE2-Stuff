@@ -27,6 +27,9 @@ object BlockGrower extends SimpleBlock("Grower", MachineMaterial) with HasTE[Til
 
   setHardness(1)
 
+  // Meta = индикатор активности (0/1) — см. комментарий в BlockEncoder
+  override def damageDropped(meta: Int) = 0
+
   var iconOn: IIcon = null
   var iconOff: IIcon = null
 

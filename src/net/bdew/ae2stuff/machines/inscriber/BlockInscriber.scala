@@ -28,6 +28,9 @@ object BlockInscriber extends SimpleBlock("Inscriber", MachineMaterial) with Has
 
   setHardness(1)
 
+  // Meta = индикатор активности (0/1) — см. комментарий в BlockEncoder
+  override def damageDropped(meta: Int) = 0
+
   var topIcon: IIcon = null
   var sideIconOn: IIcon = null
   var sideIconOff: IIcon = null

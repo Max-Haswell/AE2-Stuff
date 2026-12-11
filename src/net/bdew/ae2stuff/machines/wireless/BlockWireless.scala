@@ -26,6 +26,9 @@ object BlockWireless extends SimpleBlock("Wireless", MachineMaterial) with HasTE
 
   setHardness(1)
 
+  // Meta = индикатор активности (0/1) — см. комментарий в BlockEncoder
+  override def damageDropped(meta: Int) = 0
+
   override def breakBlock(world: World, x: Int, y: Int, z: Int, block: Block, meta: Int): Unit = {
     getTEOption(world, x, y, z).foreach(_.doUnlink())
     super.breakBlock(world, x, y, z, block, meta)

@@ -29,6 +29,11 @@ object BlockEncoder extends SimpleBlock("Encoder", MachineMaterial) with HasTE[T
 
   setHardness(1)
 
+  // Meta хранит только индикатор активности (0/1) — в предмете он не нужен:
+  // без переопределения разбор активной машины давал предмет с damage=1
+  // (не стакался с обычными и ставился с meta=1 до первого тика)
+  override def damageDropped(meta: Int) = 0
+
   var sideIcon: IIcon = null
   var topIconOn: IIcon = null
   var topIconOff: IIcon = null
