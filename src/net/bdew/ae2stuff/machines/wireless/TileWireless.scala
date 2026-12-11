@@ -42,7 +42,23 @@ class TileWireless extends TileDataSlots with GridTile with VariableIdlePower {
   serverTick.listen(() => {
     if (connection == null && link.isDefined) {
       try {
-        setupConnection()
+        if (!setupConnection()) {
+          // Партнёр не смог переподключиться. Если его чанк загружен, а взаимного
+          // линка там уже нет (блок разобрали, пока наш чанк был выгружен, — doUnlink
+          // тогда не смог почистить нашу сторону, либо его линк стёрт) — чистим
+          // устаревший линк вместо вечного ретрая. Только собственное состояние:
+          // AE2-соединения партнёра (он мог переподключиться к другому) не трогаем.
+          // Чанк партнёра не загружен — ждём: он может вернуться.
+          val target = link.get
+          if (worldObj.getChunkProvider.chunkExists(target.x >> 4, target.z >> 4)) {
+            val partnerOk = getLink.exists(_.link.contains(myPos))
+            if (!partnerOk) {
+              link := None
+              setIdlePowerUse(0D)
+              setActiveMetadata(this, active = false)
+            }
+          }
+        }
       } catch {
         case t: Throwable =>
           AE2Stuff.logWarnException("Failed setting up wireless link %s <-> %s: %s", t, myPos, link.get, t.getMessage)
