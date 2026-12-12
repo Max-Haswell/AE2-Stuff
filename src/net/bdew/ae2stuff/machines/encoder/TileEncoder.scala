@@ -25,6 +25,7 @@ import net.minecraft.block.Block
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.world.World
+import net.minecraftforge.common.util.ForgeDirection
 import net.minecraftforge.oredict.OreDictionary
 
 class TileEncoder extends TileExtended with GridTile with PersistentInventoryTile with SidedInventory with RotatableTile with TileKeepData {
@@ -130,7 +131,17 @@ class TileEncoder extends TileExtended with GridTile with PersistentInventoryTil
 
   override def afterTileBreakSave(t: NBTTagCompound): NBTTagCompound = {
     t.removeTag("ae_node")
-    t.removeTag("rotation")
+    // Ориентация ("rotation") сохраняется в предмете — как в upstream bdew:
+    // перемещённый энкодер ставится с прежним направлением.
+    t
+  }
+
+  override def beforeTileBreakLoad(t: NBTTagCompound): NBTTagCompound = {
+    // Предметы, сохранённые версиями <= 0.5.1.39, не содержат "rotation"
+    // (ранняя версия аудита вырезала тег): bdlib DataSlotDirection.load на
+    // отсутствующем ключе читает getByte = 0 = ForgeDirection.DOWN, поэтому
+    // подставляем дефолт UP до загрузки
+    if (!t.hasKey("rotation")) t.setByte("rotation", ForgeDirection.UP.ordinal().toByte)
     t
   }
 
