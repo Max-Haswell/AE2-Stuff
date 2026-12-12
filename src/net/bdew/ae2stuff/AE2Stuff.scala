@@ -27,7 +27,12 @@ import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.world.World
 import org.apache.logging.log4j.Logger
 
-@Mod(modid = AE2Stuff.modId, version = "AE2STUFF_VER", name = "AE2 Stuff", dependencies = "required-after:appliedenergistics2;required-after:bdlib@[BDLIB_VER,)", modLanguage = "scala")
+  // AE2 rv3-GTNH публикует версии вида "rv3-beta-1107-GTNH". В Maven-семантике
+  // ComparableVersion "beta" - известный pre-release-квалификатор, поэтому
+  // "rv3-beta-N-GTNH" < "rv3": нижняя граница должна быть "rv3-beta", иначе
+  // диапазон отвергал бы сами сборки rv3. Без границы вообще проходили бы
+  // rv2-сборки оригинального AE2, которые падали бы в рантайме (rv3-only API).
+  @Mod(modid = AE2Stuff.modId, version = "AE2STUFF_VER", name = "AE2 Stuff", dependencies = "required-after:appliedenergistics2@[rv3-beta,);required-after:bdlib@[BDLIB_VER,)", modLanguage = "scala")
 object AE2Stuff {
   var log: Logger = null
   var instance = this

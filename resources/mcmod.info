@@ -16,8 +16,8 @@
   ],
   "parent":"",
   "dependencies": [
-    "required-after:appliedenergistics2",
-    "required-after:bdlib"
+    "required-after:appliedenergistics2@[rv3-beta,)",
+    "required-after:bdlib@[@BDLIB_VER@,)"
   ]
 }
 ]
