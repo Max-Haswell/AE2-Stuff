@@ -22,6 +22,10 @@ object MainThreadQueue {
 
   def enqueue(action: () => Unit): Unit = queue.add(action)
 
+  /** Сбрасывает неотработанные действия — вызывается при старте/остановке сервера,
+    * чтобы на интегрированном сервере действия из старого мира не исполнились в новом */
+  def clear(): Unit = queue.clear()
+
   def init(): Unit = {
     cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(this)
   }
